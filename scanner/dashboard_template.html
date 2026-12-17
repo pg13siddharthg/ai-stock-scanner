@@ -5,6 +5,12 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="theme-color" content="#0f1115">
 <title>AI Stock Scanner</title>
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="AI Scanner">
 <style>
 :root{
   --bg:#f6f7f9;--card:#fff;--ink:#14171c;--muted:#636b78;--line:#e3e6eb;--soft:#eef1f4;
@@ -266,6 +272,7 @@ function controls(){
 }
 
 header(); chips(); best(); controls(); list();
+if ("serviceWorker" in navigator && location.protocol === "https:") navigator.serviceWorker.register("sw.js");
 </script>
 </body>
 </html>
