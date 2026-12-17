@@ -1,0 +1,128 @@
+"""Daily AI stock scan.
+
+    python -m scanner.main                  # real data from Yahoo Finance
+    python -m scanner.main --demo           # made-up data, works offline
+    python -m scanner.main --no-alert       # skip the phone notification
+
+Reads universe.csv, scores every stock marked in_scan, and writes:
+    docs/index.html     the dashboard (GitHub Pages serves this folder)
+    docs/results.csv    today's scores, for pasting into your tracking sheet
+    data/history.csv    every day's scores, appended
+and sends a short ntfy notification if the NTFY_TOPIC setting exists.
+"""
+import argparse
+import logging
+import os
+from datetime import date
+from pathlib import Path
+
+import pandas as pd
+
+from . import backtest, fundamental, report, signals, technical
+from .data import BENCHMARKS, parse_date
+
+logging.basicConfig(level=logging.INFO, format="%(levelname)s %(message)s")
+log = logging.getLogger("scanner")
+
+
+def load_universe(path: str) -> pd.DataFrame:
+    u = pd.read_csv(path)
+    u["in_scan"] = u["in_scan"].astype(str).str.upper().isin(["TRUE", "YES", "Y", "1"])
+    return u[u["in_scan"]].reset_index(drop=True)
+
+
+def run(args) -> pd.DataFrame:
+    universe = load_universe(args.universe)
+    tickers = universe["ticker"].tolist()
+    log.info("Scanning %d stocks", len(tickers))
+
+    if args.demo:
+        from . import demo
+        prices = demo.get_prices(tickers)
+        bench = {m: demo.get_benchmark(b) for m, b in BENCHMARKS.items()}
+        funds = demo.get_fundamentals(tickers)
+    else:
+        from . import data
+        prices = data.get_prices(tickers)
+        bp = data.get_prices(list(BENCHMARKS.values()))
+        bench = {m: bp[b]["Close"] for m, b in BENCHMARKS.items() if b in bp}
+        funds = data.get_fundamentals(list(prices), force=args.refresh_fundamentals)
+
+    today = date.today()
+    rows, skipped = [], [t for t in tickers if t not in prices]
+    for _, u in universe.iterrows():
+        t = u["ticker"]
+        if t not in prices:
+            continue
+        hist = technical.score_history(prices[t], bench.get(u["market"]))
+        last = hist.iloc[-1]
+        if pd.isna(last["tech_score"]):
+            skipped.append(t)
+            continue
+        f = funds.get(t, {})
+        fund_score, fund_reasons, fund_found = fundamental.score(f)
+        nxt = parse_date(f.get("next_earnings"))
+        tech_score = float(last["tech_score"])
+        bt = backtest.setup_stats(hist)
+        close, prev = float(last["Close"]), float(hist["Close"].iloc[-2])
+        stop = close - 2 * float(last["atr"])
+        rows.append({
+            "ticker": t, "company": u["company"], "category": u["category"],
+            "market": u["market"], "ai_exposure": u.get("ai_exposure", ""),
+            "currency": "GBp" if u["market"] == "UK" else "USD",
+            "close": round(close, 2), "chg_1d": round((close / prev - 1) * 100, 2),
+            "chg_20d": round(float(hist["Close"].pct_change(20).iloc[-1]) * 100, 1),
+            "fund_score": fund_score, "fund_inputs": fund_found,
+            "tech_score": tech_score,
+            "composite": signals.composite(fund_score, tech_score),
+            "signal": signals.decide(fund_score, tech_score, nxt, today),
+            "next_earnings": nxt.isoformat() if nxt else "",
+            "rsi": round(float(last["rsi"]), 0),
+            "stop": round(stop, 2), "stop_pct": round((stop / close - 1) * 100, 1),
+            "tech_reason": technical.describe(last),
+            "fund_reason": "; ".join(fund_reasons) or "no analyst data",
+            "parts": {k[2:]: float(last[k]) for k in
+                      ["t_trend", "t_macd", "t_momentum", "t_volume", "t_relative"]},
+            "bt_bucket": bt.get("bucket"), "bt_cases": bt.get("cases", 0),
+            "bt_win": bt.get("win_rate"), "bt_avg": bt.get("avg_ret"),
+            "bt_base": bt.get("base_win_rate"),
+            "spark": [round(float(x), 2) for x in hist["Close"].tail(60)],
+            "last_bar": hist.index[-1].date().isoformat(),
+        })
+
+    df = signals.add_ranks(pd.DataFrame(rows))
+    df = df.sort_values(["rank_overall", "ticker"]).reset_index(drop=True)
+    meta = {
+        "run_date": today.isoformat(), "demo": args.demo, "scanned": len(df),
+        "skipped": skipped, "latest_bar": df["last_bar"].max() if len(df) else "",
+        "dashboard_url": os.environ.get("DASHBOARD_URL", ""),
+    }
+    if skipped:
+        log.warning("Skipped (no usable data): %s", ", ".join(skipped))
+
+    Path("docs").mkdir(exist_ok=True)
+    report.write_dashboard(df, meta, "docs/index.html")
+    report.write_results_csv(df, "docs/results.csv", today)
+    if not args.demo:
+        report.append_history(df, "data/history.csv", today)
+
+    topic = os.environ.get("NTFY_TOPIC")
+    if topic and not args.no_alert:
+        report.send_ntfy(df, meta, topic)
+    else:
+        log.info("Alert not sent (no NTFY_TOPIC set, or --no-alert)")
+        print(report.alert_text(df, meta)[1])
+    return df
+
+
+def main():
+    p = argparse.ArgumentParser(description="Daily AI stock scanner")
+    p.add_argument("--demo", action="store_true", help="use made-up data (offline)")
+    p.add_argument("--no-alert", action="store_true", help="do not send the phone alert")
+    p.add_argument("--refresh-fundamentals", action="store_true", help="ignore the weekly cache")
+    p.add_argument("--universe", default="universe.csv")
+    run(p.parse_args())
+
+
+if __name__ == "__main__":
+    main()

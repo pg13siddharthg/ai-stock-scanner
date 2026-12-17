@@ -1,0 +1,67 @@
+ticker,company,category,market,ai_exposure,in_scan
+NVDA,Nvidia,AI Accelerators & Chips,US,High,TRUE
+AMD,AMD,AI Accelerators & Chips,US,High,TRUE
+AVGO,Broadcom,AI Accelerators & Chips,US,High,TRUE
+MRVL,Marvell Technology,AI Accelerators & Chips,US,High,TRUE
+CBRS,Cerebras Systems,AI Accelerators & Chips,US,High,TRUE
+ARM,Arm Holdings,AI Accelerators & Chips,US,Medium,TRUE
+MU,Micron Technology,Memory & Storage,US,High,TRUE
+SKHY,SK hynix (ADR),Memory & Storage,US,High,TRUE
+SNDK,Sandisk,Memory & Storage,US,Medium,TRUE
+STX,Seagate Technology,Memory & Storage,US,Medium,TRUE
+WDC,Western Digital,Memory & Storage,US,Medium,TRUE
+TSM,TSMC (ADR),Foundry & Chip Equipment,US,High,TRUE
+ASML,ASML Holding,Foundry & Chip Equipment,US,Medium,TRUE
+AMAT,Applied Materials,Foundry & Chip Equipment,US,Medium,TRUE
+LRCX,Lam Research,Foundry & Chip Equipment,US,Medium,TRUE
+KLAC,KLA Corp,Foundry & Chip Equipment,US,Medium,TRUE
+ANET,Arista Networks,Networking & Optical,US,High,TRUE
+ALAB,Astera Labs,Networking & Optical,US,High,TRUE
+CRDO,Credo Technology,Networking & Optical,US,High,TRUE
+COHR,Coherent,Networking & Optical,US,Medium,TRUE
+LITE,Lumentum,Networking & Optical,US,Medium,TRUE
+VRT,Vertiv,Power & Data Centre Infra,US,High,TRUE
+ETN,Eaton,Power & Data Centre Infra,US,Medium,TRUE
+GEV,GE Vernova,Power & Data Centre Infra,US,Medium,TRUE
+CEG,Constellation Energy,Power & Data Centre Infra,US,Medium,TRUE
+VST,Vistra,Power & Data Centre Infra,US,Medium,TRUE
+CRWV,CoreWeave,AI Cloud & Servers,US,High,TRUE
+NBIS,Nebius Group,AI Cloud & Servers,US,High,TRUE
+ORCL,Oracle,AI Cloud & Servers,US,High,TRUE
+DELL,Dell Technologies,AI Cloud & Servers,US,Medium,TRUE
+SMCI,Super Micro Computer,AI Cloud & Servers,US,High,TRUE
+MSFT,Microsoft,Hyperscalers & Platforms,US,High,TRUE
+GOOGL,Alphabet,Hyperscalers & Platforms,US,High,TRUE
+AMZN,Amazon,Hyperscalers & Platforms,US,High,TRUE
+META,Meta Platforms,Hyperscalers & Platforms,US,High,TRUE
+ANT,Anthropic,Frontier Model Developers,US,High,TRUE
+SPCX,SpaceX,Frontier Model Developers,US,Medium,TRUE
+PLTR,Palantir,Enterprise AI Software,US,High,TRUE
+SNOW,Snowflake,Enterprise AI Software,US,Medium,TRUE
+NOW,ServiceNow,Enterprise AI Software,US,Medium,TRUE
+CRM,Salesforce,Enterprise AI Software,US,Medium,TRUE
+MDB,MongoDB,Enterprise AI Software,US,Medium,TRUE
+DDOG,Datadog,Enterprise AI Software,US,Medium,TRUE
+CRWD,CrowdStrike,AI Cybersecurity,US,Medium,TRUE
+PANW,Palo Alto Networks,AI Cybersecurity,US,Medium,TRUE
+ZS,Zscaler,AI Cybersecurity,US,Medium,TRUE
+NET,Cloudflare,AI Cybersecurity,US,Medium,TRUE
+TSLA,Tesla,Physical AI & Robotics,US,Medium,TRUE
+ISRG,Intuitive Surgical,Physical AI & Robotics,US,Low,TRUE
+SYM,Symbotic,Physical AI & Robotics,US,Medium,TRUE
+TER,Teradyne,Physical AI & Robotics,US,Medium,TRUE
+RPI.L,Raspberry Pi Holdings,AI Accelerators & Chips,UK,Medium,TRUE
+IQE.L,IQE,AI Accelerators & Chips,UK,Low,TRUE
+OXIG.L,Oxford Instruments,Foundry & Chip Equipment,UK,Low,TRUE
+VLX.L,Volex,Networking & Optical,UK,Medium,TRUE
+RR.L,Rolls-Royce,Power & Data Centre Infra,UK,Low,TRUE
+NG.L,National Grid,Power & Data Centre Infra,UK,Low,TRUE
+DPLM.L,Diploma,Power & Data Centre Infra,UK,Low,TRUE
+CCC.L,Computacenter,AI Cloud & Servers,UK,Medium,TRUE
+SCT.L,Softcat,AI Cloud & Servers,UK,Medium,TRUE
+REL.L,RELX,Enterprise AI Software,UK,Medium,TRUE
+LSEG.L,London Stock Exchange Group,Enterprise AI Software,UK,Medium,TRUE
+EXPN.L,Experian,Enterprise AI Software,UK,Medium,TRUE
+SGE.L,Sage Group,Enterprise AI Software,UK,Medium,TRUE
+KNOS.L,Kainos Group,Enterprise AI Software,UK,Medium,TRUE
+OCDO.L,Ocado Group,Physical AI & Robotics,UK,Medium,TRUE

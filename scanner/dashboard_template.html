@@ -1,0 +1,271 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#0f1115">
+<title>AI Stock Scanner</title>
+<style>
+:root{
+  --bg:#f6f7f9;--card:#fff;--ink:#14171c;--muted:#636b78;--line:#e3e6eb;--soft:#eef1f4;
+  --green:#12805c;--green-bg:#e3f4ec;--amber:#a46a00;--amber-bg:#fdf2dc;--red:#c03a2b;--red-bg:#fbe7e4;
+  --orange:#c25e00;--orange-bg:#fdeadb;--grey-bg:#eceef1;--blue:#2a5bd7;
+}
+@media (prefers-color-scheme:dark){:root{
+  --bg:#0f1115;--card:#171a20;--ink:#e8eaee;--muted:#9aa2ae;--line:#2a2f38;--soft:#1f232a;
+  --green:#4cc38a;--green-bg:#123326;--amber:#e7b14a;--amber-bg:#3a2d10;--red:#ff7b6b;--red-bg:#3d1a16;
+  --orange:#ff9d4d;--orange-bg:#3b2410;--grey-bg:#262a31;--blue:#7aa2ff;
+}}
+*{box-sizing:border-box}
+body{margin:0;font:15px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;background:var(--bg);color:var(--ink)}
+.wrap{max-width:1100px;margin:0 auto;padding:20px 16px 60px}
+header h1{font-size:22px;margin:0 0 2px;letter-spacing:-.01em}
+.sub{color:var(--muted);font-size:13px}
+.demo{background:var(--amber-bg);color:var(--amber);padding:8px 12px;border-radius:8px;margin:12px 0;font-size:13px}
+h2{font-size:13px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);margin:26px 0 10px;font-weight:600}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{border:1px solid var(--line);background:var(--card);border-radius:999px;padding:6px 12px;font-size:13px;cursor:pointer;color:var(--ink)}
+.chip b{margin-left:4px}
+.chip.on{outline:2px solid var(--blue);outline-offset:-1px}
+.best{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:10px}
+.bcard{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px;cursor:pointer}
+.bcard .cat{font-size:12px;color:var(--muted);margin-bottom:6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.bcard .tk{font-weight:700;font-size:17px}
+.bcard .row{display:flex;justify-content:space-between;align-items:center;margin-top:6px;gap:6px}
+.controls{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0 12px}
+.controls input,.controls select{font:inherit;font-size:14px;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--ink)}
+.controls input{flex:1 1 160px}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:8px;overflow:hidden}
+.seg button{font:inherit;font-size:14px;border:0;background:var(--card);color:var(--ink);padding:8px 12px;cursor:pointer}
+.seg button.on{background:var(--ink);color:var(--bg)}
+.list{display:flex;flex-direction:column;gap:8px}
+.item{background:var(--card);border:1px solid var(--line);border-radius:12px;overflow:hidden}
+.main{display:grid;grid-template-columns:34px minmax(0,1.6fr) 90px 120px minmax(0,1.1fr);align-items:center;gap:12px;padding:12px 14px;cursor:pointer}
+.rank{font-weight:700;color:var(--muted);text-align:center}
+.name .tk{font-weight:700}
+.name .co{color:var(--muted);font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mk{font-size:11px;font-weight:600;padding:1px 6px;border-radius:4px;background:var(--soft);color:var(--muted);margin-left:6px;vertical-align:2px}
+.price{font-size:13px;text-align:right}
+.up{color:var(--green)}.dn{color:var(--red)}
+.comp{display:flex;flex-direction:column;gap:4px}
+.comp .num{font-weight:700;font-size:15px}
+.bar{position:relative;height:6px;background:var(--soft);border-radius:3px}
+.bar i{position:absolute;top:0;bottom:0;border-radius:3px}
+.bar:after{content:"";position:absolute;left:50%;top:-2px;bottom:-2px;width:1px;background:var(--muted);opacity:.5}
+.pill{display:inline-block;font-size:12.5px;font-weight:600;padding:3px 9px;border-radius:999px;white-space:nowrap}
+.s-buy{background:var(--green-bg);color:var(--green)}
+.s-watch{background:var(--amber-bg);color:var(--amber)}
+.s-earn{background:var(--orange-bg);color:var(--orange)}
+.s-none{background:var(--grey-bg);color:var(--muted)}
+.s-avoid{background:var(--orange-bg);color:var(--orange)}
+.s-exit{background:var(--red-bg);color:var(--red)}
+.sig{display:flex;flex-direction:column;align-items:flex-start;gap:4px}
+.ft{font-size:12px;color:var(--muted)}
+.ftm{display:none;font-weight:400;margin-left:6px}
+.detail{display:none;border-top:1px solid var(--line);padding:14px;background:var(--soft);font-size:14px}
+.item.open .detail{display:block}
+.dgrid{display:grid;grid-template-columns:1fr 1fr;gap:14px 24px}
+.dgrid h4{margin:0 0 6px;font-size:12px;text-transform:uppercase;letter-spacing:.05em;color:var(--muted)}
+.parts{display:grid;grid-template-columns:80px 1fr 36px;gap:4px 8px;align-items:center;font-size:13px}
+.kv{display:grid;grid-template-columns:auto 1fr;gap:3px 12px;font-size:13.5px}
+.kv span:nth-child(odd){color:var(--muted)}
+svg.spark{width:100%;height:46px;display:block}
+footer{margin-top:30px;color:var(--muted);font-size:12.5px;line-height:1.6}
+.empty{padding:30px;text-align:center;color:var(--muted)}
+@media (max-width:720px){
+  .main{grid-template-columns:28px minmax(0,1fr) auto;grid-template-areas:"r n s" "r c c";row-gap:8px}
+  .rank{grid-area:r;align-self:start;padding-top:2px}.name{grid-area:n}.sig{grid-area:s;align-items:flex-end}
+  .comp{grid-area:c}.price{display:none}.sig .ft{display:none}.ftm{display:inline}
+  .dgrid{grid-template-columns:1fr}
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>AI Stock Scanner</h1>
+    <div class="sub" id="sub"></div>
+    <div id="demo"></div>
+  </header>
+
+  <h2>Signals today</h2>
+  <div class="chips" id="chips"></div>
+
+  <h2>Best in each category</h2>
+  <div class="best" id="best"></div>
+
+  <h2>All stocks</h2>
+  <div class="controls">
+    <input id="q" type="search" placeholder="Search ticker or company">
+    <div class="seg" id="mkt"><button data-v="" class="on">All</button><button data-v="US">US</button><button data-v="UK">UK</button></div>
+    <select id="cat"><option value="">All categories</option></select>
+    <select id="sort">
+      <option value="rank_overall">Sort: overall rank</option>
+      <option value="tech_score">Sort: tech score</option>
+      <option value="fund_score">Sort: fund score</option>
+      <option value="chg_1d">Sort: today's move</option>
+      <option value="chg_20d">Sort: 20-day move</option>
+    </select>
+  </div>
+  <div class="list" id="list"></div>
+
+  <footer>
+    <b>How to read this.</b> Composite runs from −10 to +10: fundamentals (−3 to +3, weekly) scaled to ±4 plus technicals
+    (−5 to +5, daily) scaled to ±6. The signal comes from a grid: fundamentals positive at +1 or more, negative at −1 or
+    less; technicals bullish at +2 or more, bearish at −2 or less. Earnings within 7 days override everything.
+    The suggested stop is 2× ATR below the close. "Past setups" shows what this stock did over the next 5 trading days
+    after past days in the same technical bucket, over about 3 years; "any day" is the same figure for every day, to compare.
+    Data from Yahoo Finance, which can be late or wrong. UK prices are in pence.<br><br>
+    This is decision support, not financial advice. Treat signals as a shortlist to look at.
+  </footer>
+</div>
+
+<script>
+const DATA = __DATA__;
+const rows = DATA.rows, meta = DATA.meta;
+const ORDER = ["🟢 Buy setup","🟡 Tight-stop trade","🟡 Watch","🟡 Wait for dip","⚠️ Earnings risk","⚪ No action","🟠 Avoid","🔴 Exit / avoid"];
+const state = {q:"", mkt:"", cat:"", sig:"", sort:"rank_overall"};
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const fmtDate = s => s ? new Date(s + "T12:00:00").toLocaleDateString("en-GB",{day:"numeric",month:"short"}) : "";
+const sgn = n => (n > 0 ? "+" : "") + n;
+
+function pillClass(s){
+  if (s.startsWith("🟢")) return "s-buy";
+  if (s.startsWith("🟡")) return "s-watch";
+  if (s.startsWith("⚠")) return "s-earn";
+  if (s.startsWith("🔴")) return "s-exit";
+  if (s.startsWith("🟠")) return "s-avoid";
+  return "s-none";
+}
+const pill = s => `<span class="pill ${pillClass(s)}">${esc(s)}</span>`;
+
+function compBar(v){
+  const pct = Math.min(Math.abs(v) / 10, 1) * 50;
+  const col = v >= 0 ? "var(--green)" : "var(--red)";
+  const pos = v >= 0 ? `left:50%;width:${pct}%` : `right:50%;width:${pct}%`;
+  return `<div class="bar"><i style="${pos};background:${col}"></i></div>`;
+}
+
+function spark(arr){
+  if (!arr || arr.length < 2) return "";
+  const w = 300, h = 46, mn = Math.min(...arr), mx = Math.max(...arr), r = (mx - mn) || 1;
+  const pts = arr.map((v,i) => `${(i/(arr.length-1)*w).toFixed(1)},${(h-3-(v-mn)/r*(h-6)).toFixed(1)}`).join(" ");
+  const col = arr[arr.length-1] >= arr[0] ? "var(--green)" : "var(--red)";
+  return `<svg class="spark" viewBox="0 0 ${w} ${h}" preserveAspectRatio="none"><polyline points="${pts}" fill="none" stroke="${col}" stroke-width="2" vector-effect="non-scaling-stroke"/></svg>`;
+}
+
+function partRow(label, v){
+  const pct = Math.min(Math.abs(v), 1) * 50;
+  const col = v >= 0 ? "var(--green)" : "var(--red)";
+  const pos = v >= 0 ? `left:50%;width:${pct}%` : `right:50%;width:${pct}%`;
+  return `<span>${label}</span><div class="bar"><i style="${pos};background:${col}"></i></div><span>${sgn(v)}</span>`;
+}
+
+function header(){
+  const d = new Date(meta.run_date + "T12:00:00").toLocaleDateString("en-GB",{weekday:"long",day:"numeric",month:"long",year:"numeric"});
+  $("sub").textContent = `${d} · ${meta.scanned} stocks scanned · prices to ${fmtDate(meta.latest_bar)}` +
+    (meta.skipped && meta.skipped.length ? ` · no data: ${meta.skipped.join(", ")}` : "");
+  if (meta.demo) $("demo").innerHTML = `<div class="demo">Demo mode: these are made-up prices and scores, not real market data.</div>`;
+}
+
+function chips(){
+  const counts = {};
+  rows.forEach(r => counts[r.signal] = (counts[r.signal] || 0) + 1);
+  $("chips").innerHTML = ORDER.filter(s => counts[s]).map(s =>
+    `<button class="chip ${state.sig === s ? "on" : ""}" data-s="${esc(s)}">${esc(s)}<b>${counts[s]}</b></button>`).join("");
+  $("chips").querySelectorAll(".chip").forEach(b => b.onclick = () => {
+    state.sig = state.sig === b.dataset.s ? "" : b.dataset.s; chips(); list();
+  });
+}
+
+function best(){
+  const cats = [...new Set(rows.map(r => r.category))];
+  const tops = cats.map(c => rows.filter(r => r.category === c).sort((a,b) => b.composite - a.composite)[0])
+                   .sort((a,b) => b.composite - a.composite);
+  $("best").innerHTML = tops.map(r => `
+    <div class="bcard" data-t="${esc(r.ticker)}">
+      <div class="cat">${esc(r.category)}</div>
+      <div class="tk">${esc(r.ticker)}<span class="mk">${r.market}</span></div>
+      <div class="row"><span class="ft">Composite <b style="color:var(--ink)">${sgn(r.composite)}</b></span>${pill(r.signal)}</div>
+    </div>`).join("");
+  $("best").querySelectorAll(".bcard").forEach(c => c.onclick = () => {
+    state.q = c.dataset.t; $("q").value = c.dataset.t; state.cat = ""; $("cat").value = ""; state.sig = ""; chips(); list(true);
+    $("list").scrollIntoView({behavior:"smooth"});
+  });
+}
+
+function item(r){
+  const cur = r.currency === "GBp" ? "p" : "$";
+  const price = r.currency === "GBp" ? `${r.close.toLocaleString()}p` : `$${r.close.toLocaleString()}`;
+  const bt = r.bt_cases ? `${r.bt_win}% up after 5 days, avg ${sgn(r.bt_avg)}% (${r.bt_cases} past ${r.bt_bucket} days; any day: ${r.bt_base}%)` : "not enough history";
+  const P = r.parts || {};
+  return `
+  <div class="item" data-t="${esc(r.ticker)}">
+    <div class="main">
+      <div class="rank">${r.rank_overall}</div>
+      <div class="name"><div class="tk">${esc(r.ticker)}<span class="mk">${r.market}</span></div><div class="co">${esc(r.company)} · ${esc(r.category)}</div></div>
+      <div class="price">${price}<br><span class="${r.chg_1d >= 0 ? "up" : "dn"}">${sgn(r.chg_1d)}%</span></div>
+      <div class="comp"><span class="num">${sgn(r.composite)} <span class="ft ftm">Fund ${sgn(r.fund_score)} · Tech ${sgn(r.tech_score)} · #${r.rank_category} in category</span></span>${compBar(r.composite)}</div>
+      <div class="sig">${pill(r.signal)}<span class="ft">Fund ${sgn(r.fund_score)} · Tech ${sgn(r.tech_score)} · #${r.rank_category} in category</span></div>
+    </div>
+    <div class="detail">
+      <div class="dgrid">
+        <div>
+          <h4>Last 60 days</h4>${spark(r.spark)}
+          <div class="ft">${price} · today ${sgn(r.chg_1d)}% · 20 days ${sgn(r.chg_20d)}%</div>
+        </div>
+        <div>
+          <h4>Technical parts (−1 to +1 each)</h4>
+          <div class="parts">${partRow("Trend",P.trend)}${partRow("MACD",P.macd)}${partRow("Momentum",P.momentum)}${partRow("Volume",P.volume)}${partRow("Relative",P.relative)}</div>
+        </div>
+        <div>
+          <h4>Why</h4>
+          <div class="kv">
+            <span>Technical</span><span>${esc(r.tech_reason)}</span>
+            <span>Fundamental</span><span>${esc(r.fund_reason)}${r.fund_inputs < 3 ? " (thin coverage)" : ""}</span>
+          </div>
+        </div>
+        <div>
+          <h4>Trade levels</h4>
+          <div class="kv">
+            <span>Suggested stop</span><span>${r.currency === "GBp" ? r.stop.toLocaleString() + "p" : "$" + r.stop.toLocaleString()} (${r.stop_pct}%)</span>
+            <span>RSI</span><span>${r.rsi}</span>
+            <span>Next earnings</span><span>${r.next_earnings ? fmtDate(r.next_earnings) : "not known"}</span>
+            <span>Past setups</span><span>${bt}</span>
+            <span>AI exposure</span><span>${esc(r.ai_exposure)}</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>`;
+}
+
+function list(openFirst){
+  const q = state.q.trim().toLowerCase();
+  let rs = rows.filter(r =>
+    (!state.mkt || r.market === state.mkt) && (!state.cat || r.category === state.cat) &&
+    (!state.sig || r.signal === state.sig) &&
+    (!q || r.ticker.toLowerCase().includes(q) || r.company.toLowerCase().includes(q)));
+  const k = state.sort;
+  rs.sort((a,b) => k === "rank_overall" ? a.rank_overall - b.rank_overall : b[k] - a[k]);
+  $("list").innerHTML = rs.length ? rs.map(item).join("") : `<div class="empty">No stocks match these filters.</div>`;
+  $("list").querySelectorAll(".item .main").forEach(m => m.onclick = () => m.parentElement.classList.toggle("open"));
+  if (openFirst && rs.length === 1) $("list").querySelector(".item").classList.add("open");
+}
+
+function controls(){
+  [...new Set(rows.map(r => r.category))].sort().forEach(c => $("cat").insertAdjacentHTML("beforeend", `<option>${esc(c)}</option>`));
+  $("q").oninput = e => { state.q = e.target.value; list(true); };
+  $("cat").onchange = e => { state.cat = e.target.value; list(); };
+  $("sort").onchange = e => { state.sort = e.target.value; list(); };
+  $("mkt").querySelectorAll("button").forEach(b => b.onclick = () => {
+    $("mkt").querySelectorAll("button").forEach(x => x.classList.remove("on")); b.classList.add("on");
+    state.mkt = b.dataset.v; list();
+  });
+}
+
+header(); chips(); best(); controls(); list();
+</script>
+</body>
+</html>

@@ -1,0 +1,183 @@
+"""Gets prices and fundamentals from Yahoo Finance (free, no API key) via the yfinance library.
+
+yfinance is not an official Yahoo product. It works well for this, but Yahoo sometimes
+changes its pages and a field goes missing. Every fundamental lookup below is wrapped so a
+missing field just counts as "no data" instead of crashing the scan.
+
+Fundamentals change slowly, so they are cached in data/fundamentals_cache.json and only
+refreshed when the cache is more than FUNDAMENTALS_MAX_AGE_DAYS old.
+"""
+import json
+import logging
+import time
+from datetime import date, datetime, timedelta
+from pathlib import Path
+
+import pandas as pd
+
+log = logging.getLogger("scanner")
+
+BENCHMARKS = {"US": "QQQ", "UK": "^FTMC"}  # Nasdaq-100 ETF, FTSE 250 index
+FUNDAMENTALS_MAX_AGE_DAYS = 6
+CACHE_PATH = Path("data/fundamentals_cache.json")
+
+
+# ---------- prices ----------
+
+def get_prices(tickers: list[str], period: str = "4y") -> dict[str, pd.DataFrame]:
+    """Daily OHLCV for each ticker, oldest first. Tickers that fail are left out."""
+    import yfinance as yf
+
+    raw = yf.download(
+        tickers, period=period, interval="1d", group_by="ticker",
+        auto_adjust=True, threads=True, progress=False,
+    )
+    out = {}
+    for t in tickers:
+        try:
+            df = raw[t] if isinstance(raw.columns, pd.MultiIndex) else raw
+            df = df[["Open", "High", "Low", "Close", "Volume"]].dropna(subset=["Close"])
+            if len(df) >= 220:  # need ~200 days for the 200-day average
+                df.index = pd.to_datetime(df.index).tz_localize(None)
+                out[t] = df
+            else:
+                log.warning("%s: only %d days of prices, skipped", t, len(df))
+        except (KeyError, TypeError):
+            log.warning("%s: no price data (delisted or wrong ticker?)", t)
+    return out
+
+
+# ---------- fundamentals ----------
+
+def _col(df: pd.DataFrame, *words: str):
+    """First column whose name contains all the given words (case-insensitive)."""
+    for c in df.columns:
+        name = str(c).lower()
+        if all(w.lower() in name for w in words):
+            return c
+    return None
+
+
+def _row(df: pd.DataFrame, *labels: str):
+    for lab in labels:
+        if lab in df.index:
+            return df.loc[lab]
+    return df.iloc[0] if len(df) else None
+
+
+def _plain(v):
+    """numpy/pandas number -> plain float (or None), so the cache stores real numbers."""
+    try:
+        v = float(v)
+        return None if v != v else v
+    except (TypeError, ValueError):
+        return None
+
+
+def _safe(fn, default=None):
+    try:
+        v = fn()
+        return default if v is None else v
+    except Exception as e:  # yfinance raises all sorts when Yahoo lacks a field
+        log.debug("field missing: %s", e)
+        return default
+
+
+def fetch_fundamentals(ticker: str) -> dict:
+    import yfinance as yf
+
+    t = yf.Ticker(ticker)
+    f: dict = {"fetched": date.today().isoformat()}
+
+    info = _safe(lambda: t.info, {}) or {}
+    price = info.get("currentPrice") or info.get("regularMarketPrice")
+    target = info.get("targetMeanPrice")
+    if price and target:
+        f["target_upside_pct"] = round((target / price - 1) * 100, 1)
+    f["forward_pe"] = info.get("forwardPE")
+    f["analyst_count"] = info.get("numberOfAnalystOpinions")
+
+    rev = _safe(lambda: t.eps_revisions)
+    if isinstance(rev, pd.DataFrame) and not rev.empty:
+        r = _row(rev, "0q", "+1q", "0y")
+        up_c, down_c = _col(rev, "up", "30"), _col(rev, "down", "30")
+        if r is not None:
+            f["eps_rev_up30"] = _plain(r.get(up_c)) if up_c else None
+            f["eps_rev_down30"] = _plain(r.get(down_c)) if down_c else None
+
+    trend = _safe(lambda: t.eps_trend)
+    if isinstance(trend, pd.DataFrame) and not trend.empty:
+        r = _row(trend, "+1y", "0y")
+        cur_c, ago_c = _col(trend, "current"), _col(trend, "30")
+        if r is not None and cur_c and ago_c:
+            cur, ago = r.get(cur_c), r.get(ago_c)
+            if pd.notna(cur) and pd.notna(ago) and ago:
+                f["eps_trend_change_pct"] = round((cur / ago - 1) * 100 * (1 if ago > 0 else -1), 1)
+
+    eh = _safe(lambda: t.earnings_history)
+    if isinstance(eh, pd.DataFrame) and not eh.empty:
+        act_c, est_c = _col(eh, "actual"), _col(eh, "estimate")
+        if act_c and est_c:
+            last = eh.dropna(subset=[act_c, est_c]).sort_index().tail(1)
+            if not last.empty:
+                a, e = float(last[act_c].iloc[0]), float(last[est_c].iloc[0])
+                if e:
+                    f["last_surprise_pct"] = round((a - e) / abs(e) * 100, 1)
+
+    ud = _safe(lambda: t.upgrades_downgrades)
+    if isinstance(ud, pd.DataFrame) and not ud.empty:
+        idx = pd.to_datetime(ud.index, errors="coerce")
+        try:
+            idx = idx.tz_localize(None)
+        except TypeError:
+            idx = idx.tz_convert(None)
+        recent = ud[idx >= pd.Timestamp.today() - pd.Timedelta(days=30)]
+        act = _col(ud, "action")
+        if act:
+            a = recent[act].astype(str).str.lower()
+            f["upgrades30"], f["downgrades30"] = int((a == "up").sum()), int((a == "down").sum())
+        else:
+            f["upgrades30"], f["downgrades30"] = 0, 0
+
+    ip = _safe(lambda: t.insider_purchases)
+    if isinstance(ip, pd.DataFrame) and not ip.empty:
+        label_c = ip.columns[0]
+        mask = ip[label_c].astype(str).str.contains("% Net", case=False)
+        shares_c = _col(ip, "shares")
+        if mask.any() and shares_c:
+            v = pd.to_numeric(ip.loc[mask, shares_c].iloc[0], errors="coerce")
+            if pd.notna(v):
+                # Yahoo gives this as a fraction (0.012 = 1.2%)
+                f["insider_net_pct_6m"] = round(float(v) * 100, 2)
+
+    cal = _safe(lambda: t.calendar, {})
+    dates = cal.get("Earnings Date") if isinstance(cal, dict) else None
+    if dates:
+        upcoming = sorted(d for d in dates if isinstance(d, date) and d >= date.today())
+        if upcoming:
+            f["next_earnings"] = upcoming[0].isoformat()
+    return f
+
+
+def get_fundamentals(tickers: list[str], force: bool = False) -> dict[str, dict]:
+    cache = json.loads(CACHE_PATH.read_text()) if CACHE_PATH.exists() else {}
+    cutoff = (date.today() - timedelta(days=FUNDAMENTALS_MAX_AGE_DAYS)).isoformat()
+    for i, t in enumerate(tickers):
+        cached = cache.get(t, {})
+        stale = force or cached.get("fetched", "") < cutoff
+        # an earnings date that has passed means a new one is out: refresh early
+        passed = cached.get("next_earnings", "9999") < date.today().isoformat()
+        if stale or passed:
+            log.info("fundamentals %d/%d: %s", i + 1, len(tickers), t)
+            cache[t] = fetch_fundamentals(t)
+            time.sleep(0.5)  # be gentle with Yahoo
+    CACHE_PATH.parent.mkdir(exist_ok=True)
+    CACHE_PATH.write_text(json.dumps(cache, indent=1, default=str))
+    return {t: cache.get(t, {}) for t in tickers}
+
+
+def parse_date(s) -> date | None:
+    try:
+        return datetime.fromisoformat(str(s)).date()
+    except (TypeError, ValueError):
+        return None
