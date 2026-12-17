@@ -1,0 +1,57 @@
+name: Daily AI stock scan
+
+on:
+  schedule:
+    # 21:35 UTC, Monday to Friday = 21:35 UK time in winter, 22:35 in summer (BST).
+    # The US market closes at 21:00 UTC in winter and 20:00 UTC in summer, so this is always after the close.
+    # GitHub can start scheduled runs 5–30 minutes late. That's fine for a daily scan.
+    - cron: "35 21 * * 1-5"
+  workflow_dispatch:        # adds a "Run workflow" button so you can run it any time
+    inputs:
+      refresh_fundamentals:
+        description: "Refresh fundamentals now (normally weekly)"
+        type: boolean
+        default: false
+
+permissions:
+  contents: write           # lets the job save the dashboard and history back to the repo
+
+concurrency:
+  group: daily-scan
+  cancel-in-progress: false
+
+jobs:
+  scan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Get the code
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Install libraries
+        run: pip install -r requirements.txt
+
+      - name: Run the scanner
+        env:
+          NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
+          DASHBOARD_URL: https://${{ github.repository_owner }}.github.io/${{ github.event.repository.name }}/
+        run: |
+          if [ "${{ inputs.refresh_fundamentals }}" = "true" ]; then
+            python -m scanner.main --refresh-fundamentals
+          else
+            python -m scanner.main
+          fi
+
+      - name: Save the dashboard and history
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add docs data
+          git diff --cached --quiet || git commit -m "Scan $(date -u +%Y-%m-%d)"
+          git push
