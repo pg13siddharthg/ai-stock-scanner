@@ -52,6 +52,33 @@ def get_fundamentals(tickers: list[str]) -> dict[str, dict]:
             "target_upside_pct": round(float(rng.normal(12, 15)), 1),
             "insider_net_pct_6m": round(float(rng.normal(-3, 5)), 2),
         }
+        rev = float(rng.uniform(2e9, 60e9))
+        g = float(rng.normal(0.18, 0.2))
+        f["profile"] = {
+            "sector": "Technology", "industry": "Demo industry", "recommendationKey": "buy",
+            "financialCurrency": "GBP" if t.endswith(".L") else "USD",
+            "longBusinessSummary": "Demo company. This text would be the business description "
+                                   "from Yahoo Finance: what the company sells, to whom and where.",
+            "marketCap": rev * float(rng.uniform(3, 20)), "totalRevenue": rev,
+            "revenueGrowth": g, "earningsGrowth": float(rng.normal(0.2, 0.3)),
+            "grossMargins": float(rng.uniform(0.3, 0.8)), "operatingMargins": float(rng.uniform(-0.05, 0.45)),
+            "profitMargins": float(rng.uniform(-0.05, 0.35)), "returnOnEquity": float(rng.uniform(-0.1, 0.5)),
+            "forwardPE": float(rng.uniform(12, 70)), "trailingPE": float(rng.uniform(15, 90)),
+            "trailingPegRatio": float(rng.uniform(0.6, 3)), "priceToSalesTrailing12Months": float(rng.uniform(2, 25)),
+            "enterpriseToEbitda": float(rng.uniform(8, 50)), "freeCashflow": rev * float(rng.uniform(-0.05, 0.3)),
+            "totalCash": rev * float(rng.uniform(0.1, 1)), "totalDebt": rev * float(rng.uniform(0, 0.8)),
+            "debtToEquity": float(rng.uniform(0, 150)), "recommendationMean": float(rng.uniform(1.4, 3)),
+            "numberOfAnalystOpinions": int(rng.integers(3, 50)),
+            "targetLowPrice": 80.0, "targetMeanPrice": 120.0, "targetHighPrice": 160.0,
+            "fiftyTwoWeekLow": 70.0, "fiftyTwoWeekHigh": 150.0, "beta": float(rng.uniform(0.7, 2.2)),
+            "eps_growth_next_year": float(rng.normal(0.18, 0.15)),
+            "rev_growth_next_year": float(rng.normal(0.15, 0.1)),
+        }
+        q_rev = rev / 4
+        f["quarters"] = []
+        for i, q in enumerate(["Jun 25", "Sep 25", "Dec 25", "Mar 26", "Jun 26", "Sep 26"]):
+            r_ = q_rev * (1 + g) ** ((i - 5) / 4)
+            f["quarters"].append({"q": q, "rev": r_, "op": r_ * float(rng.uniform(0.05, 0.35)), "net": r_ * 0.15})
         if rng.random() < 0.12:
             f["next_earnings"] = (date.today() + timedelta(days=int(rng.integers(1, 7)))).isoformat()
         out[t] = f

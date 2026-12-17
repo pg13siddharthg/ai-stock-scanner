@@ -20,6 +20,18 @@ log = logging.getLogger("scanner")
 BENCHMARKS = {"US": "QQQ", "UK": "^FTMC"}  # Nasdaq-100 ETF, FTSE 250 index
 FUNDAMENTALS_MAX_AGE_DAYS = 6
 CACHE_PATH = Path("data/fundamentals_cache.json")
+CACHE_VERSION = 2  # bump when new fields are added, so the cache refreshes once
+
+# Business profile shown on the Fundamentals tab (not part of the score)
+PROFILE_NUMBERS = [
+    "marketCap", "totalRevenue", "revenueGrowth", "earningsGrowth",
+    "grossMargins", "operatingMargins", "profitMargins", "returnOnEquity",
+    "forwardPE", "trailingPE", "trailingPegRatio", "priceToSalesTrailing12Months",
+    "enterpriseToEbitda", "freeCashflow", "totalCash", "totalDebt", "debtToEquity",
+    "recommendationMean", "numberOfAnalystOpinions", "targetLowPrice", "targetMeanPrice",
+    "targetHighPrice", "fiftyTwoWeekLow", "fiftyTwoWeekHigh", "beta", "dividendYield",
+]
+PROFILE_TEXT = ["sector", "industry", "recommendationKey", "financialCurrency", "longBusinessSummary"]
 
 
 # ---------- prices ----------
@@ -150,6 +162,42 @@ def fetch_fundamentals(ticker: str) -> dict:
                 # Yahoo gives this as a fraction (0.012 = 1.2%)
                 f["insider_net_pct_6m"] = round(float(v) * 100, 2)
 
+    # ---- business profile for the Fundamentals tab ----
+    prof = {k: _plain(info.get(k)) for k in PROFILE_NUMBERS}
+    for k in PROFILE_TEXT:
+        v = info.get(k)
+        prof[k] = str(v) if v else None
+    if prof.get("longBusinessSummary") and len(prof["longBusinessSummary"]) > 700:
+        cut = prof["longBusinessSummary"][:700]
+        prof["longBusinessSummary"] = cut[: cut.rfind(". ") + 1] or cut
+    for attr, key in (("earnings_estimate", "eps_growth_next_year"),
+                      ("revenue_estimate", "rev_growth_next_year")):
+        est = _safe(lambda a=attr: getattr(t, a))
+        if isinstance(est, pd.DataFrame) and not est.empty and "+1y" in est.index:
+            g = _col(est, "growth")
+            if g:
+                prof[key] = _plain(est.loc["+1y", g])
+    f["profile"] = prof
+
+    qis = _safe(lambda: t.quarterly_income_stmt)
+    if isinstance(qis, pd.DataFrame) and not qis.empty:
+        def line(*names):
+            for n in names:
+                if n in qis.index:
+                    return qis.loc[n]
+            return None
+        rev_l, op_l, net_l = line("Total Revenue", "Operating Revenue"), line("Operating Income"), line("Net Income")
+        quarters = []
+        for col in sorted(qis.columns)[-6:]:
+            q = {"q": pd.Timestamp(col).strftime("%b %y"),
+                 "rev": _plain(rev_l[col]) if rev_l is not None else None,
+                 "op": _plain(op_l[col]) if op_l is not None else None,
+                 "net": _plain(net_l[col]) if net_l is not None else None}
+            if q["rev"]:
+                quarters.append(q)
+        f["quarters"] = quarters
+
+    f["v"] = CACHE_VERSION
     cal = _safe(lambda: t.calendar, {})
     dates = cal.get("Earnings Date") if isinstance(cal, dict) else None
     if dates:
@@ -164,7 +212,7 @@ def get_fundamentals(tickers: list[str], force: bool = False) -> dict[str, dict]
     cutoff = (date.today() - timedelta(days=FUNDAMENTALS_MAX_AGE_DAYS)).isoformat()
     for i, t in enumerate(tickers):
         cached = cache.get(t, {})
-        stale = force or cached.get("fetched", "") < cutoff
+        stale = force or cached.get("fetched", "") < cutoff or cached.get("v") != CACHE_VERSION
         # an earnings date that has passed means a new one is out: refresh early
         passed = cached.get("next_earnings", "9999") < date.today().isoformat()
         if stale or passed:

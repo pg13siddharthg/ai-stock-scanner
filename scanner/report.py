@@ -60,24 +60,25 @@ def _line(r) -> str:
 def alert_text(df: pd.DataFrame, meta: dict) -> tuple[str, str]:
     """(title, body) for the phone notification. Kept short on purpose."""
     d = date.fromisoformat(meta["run_date"]).strftime("%-d %b")
-    buys = df[df["signal"] == BUY]
+    picks = df[df["top_pick"]]
+    buys = df[(df["signal"] == BUY) & ~df["top_pick"]]
     tight = df[df["signal"] == TIGHT]
     earn = df[df["signal"] == EARN]
     exits = df[df["signal"] == EXIT]
-    title = f"AI scan {d}: {len(buys)} buy setup{'s' if len(buys) != 1 else ''}"
+    title = f"AI scan {d}: {len(picks)} top pick{'s' if len(picks) != 1 else ''}"
     if len(earn):
         title += f", {len(earn)} earnings soon"
     if meta.get("demo"):
         title = "[DEMO] " + title
 
     lines = []
-    if len(buys):
-        lines.append("🟢 BUY SETUPS")
-        lines += [_line(r) for _, r in buys.head(5).iterrows()]
-        if len(buys) > 5:
-            lines.append(f"…and {len(buys) - 5} more")
+    if len(picks):
+        lines.append("⭐ TOP PICKS (passed every check)")
+        lines += [_line(r) for _, r in picks.iterrows()]
     else:
-        lines.append("No buy setups today.")
+        lines.append("No stock passed every check today. No trade is better than a weak one.")
+    if len(buys):
+        lines.append("🟢 Other buy setups: " + ", ".join(buys["ticker"].head(6)))
     if len(tight):
         lines.append("🟡 Tight-stop trades: " + ", ".join(tight["ticker"].head(6)))
     if len(earn):

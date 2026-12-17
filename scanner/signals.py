@@ -31,6 +31,57 @@ def decide(fund: float, tech: float, next_earnings: date | None, today: date) ->
     return TIGHT if bull else AVOID if bear else NONE
 
 
+MAX_TOP_PICKS = 5
+
+
+def quality_checks(r: dict) -> list[dict]:
+    """The checklist a buy setup has to pass to become a top pick.
+
+    ok is True (pass), False (fail) or None (not enough data to tell, which doesn't block).
+    """
+    ext = r["close"] / r["sma20"] - 1 if r.get("sma20") else None
+    has_edge = None
+    if r.get("bt_cases", 0) >= 30 and r.get("bt_win") is not None:
+        # within 2 points of an average day counts as noise, not a failure
+        has_edge = r["bt_win"] >= r["bt_base"] - 2
+    return [
+        {"label": "Fundamentals clearly positive (fund score +1.5 or more)",
+         "ok": r["fund_score"] >= 1.5, "detail": f"{r['fund_score']:+}"},
+        {"label": "Technicals clearly bullish (tech score +3 or more)",
+         "ok": r["tech_score"] >= 3, "detail": f"{r['tech_score']:+}"},
+        {"label": "Not overbought (RSI under 75)",
+         "ok": r["rsi"] < 75, "detail": f"RSI {r['rsi']:.0f}"},
+        {"label": "Not stretched (within 10% of its 20-day average)",
+         "ok": None if ext is None else ext <= 0.10,
+         "detail": "" if ext is None else f"{ext * 100:+.1f}% vs 20DMA"},
+        {"label": "Past setups like this did no worse than an average day",
+         "ok": has_edge,
+         "detail": (f"{r['bt_win']:.0f}% up after 5 days vs {r['bt_base']:.0f}% on any day"
+                    if has_edge is not None else "not enough history")},
+        {"label": "Enough analyst coverage to trust the fundamentals",
+         "ok": r["fund_inputs"] >= 3, "detail": f"{r['fund_inputs']} of 5 inputs found"},
+        {"label": "No earnings in the next 7 days",
+         "ok": r["signal"] != EARN,
+         "detail": (pd.Timestamp(r["next_earnings"]).strftime("%-d %b")
+                    if r.get("next_earnings") else "none known")},
+    ]
+
+
+def apply_quality_gate(df: pd.DataFrame) -> pd.DataFrame:
+    """A buy setup that fails any check drops to Watch. The best few that pass are top picks."""
+    df = df.copy()
+    df["checks"] = [quality_checks(r) for r in df.to_dict("records")]
+    passed = df["checks"].map(lambda cs: all(c["ok"] is not False for c in cs))
+    failed_buy = (df["signal"] == BUY) & ~passed
+    df.loc[failed_buy, "signal"] = WATCH
+    df["gate_note"] = ""
+    df.loc[failed_buy, "gate_note"] = "Buy setup on the grid, but failed a quality check"
+    df["top_pick"] = False
+    picks = df[df["signal"] == BUY].sort_values("composite", ascending=False).head(MAX_TOP_PICKS)
+    df.loc[picks.index, "top_pick"] = True
+    return df
+
+
 def add_ranks(df: pd.DataFrame) -> pd.DataFrame:
     """Rank 1 = highest composite, within each category and overall (ties share a rank)."""
     df = df.copy()

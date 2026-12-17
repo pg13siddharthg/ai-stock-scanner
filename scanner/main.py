@@ -78,6 +78,9 @@ def run(args) -> pd.DataFrame:
             "signal": signals.decide(fund_score, tech_score, nxt, today),
             "next_earnings": nxt.isoformat() if nxt else "",
             "rsi": round(float(last["rsi"]), 0),
+            "sma20": round(float(last["sma20"]), 2),
+            "profile": f.get("profile") or {}, "quarters": f.get("quarters") or [],
+            "fund_fetched": f.get("fetched", ""),
             "stop": round(stop, 2), "stop_pct": round((stop / close - 1) * 100, 1),
             "tech_reason": technical.describe(last),
             "fund_reason": "; ".join(fund_reasons) or "no analyst data",
@@ -90,9 +93,18 @@ def run(args) -> pd.DataFrame:
             "last_bar": hist.index[-1].date().isoformat(),
         })
 
-    df = signals.add_ranks(pd.DataFrame(rows))
+    df = signals.add_ranks(signals.apply_quality_gate(pd.DataFrame(rows)))
     df = df.sort_values(["rank_overall", "ticker"]).reset_index(drop=True)
+    # category medians, so each stock's valuation and growth can be compared with its peers
+    peer_keys = ["forwardPE", "priceToSalesTrailing12Months", "revenueGrowth",
+                 "operatingMargins", "grossMargins", "enterpriseToEbitda"]
+    prof = pd.DataFrame([{**{k: (p or {}).get(k) for k in peer_keys}, "category": c}
+                         for p, c in zip(df["profile"], df["category"])])
+    medians = {c: {k: (None if pd.isna(v) else round(float(v), 3)) for k, v in g[peer_keys]
+                   .apply(pd.to_numeric, errors="coerce").median().items()}
+               for c, g in prof.groupby("category")}
     meta = {
+        "peer_medians": medians,
         "run_date": today.isoformat(), "demo": args.demo, "scanned": len(df),
         "skipped": skipped, "latest_bar": df["last_bar"].max() if len(df) else "",
         "dashboard_url": os.environ.get("DASHBOARD_URL", ""),
