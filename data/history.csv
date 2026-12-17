@@ -1,9 +1,11 @@
 date,ticker,close,fund_score,tech_score,composite,signal
+2026-12-17,CBRS,141.5,2.5,4.5,8.7,🟡 Watch
 2026-12-17,WDC,380.03,2.5,4.5,8.7,🟡 Watch
 2026-12-17,COHR,287.37,2.5,4.0,8.1,🟡 Watch
 2026-12-17,LITE,699.42,2.5,4.0,8.1,🟡 Watch
 2026-12-17,NET,366.05,2.0,4.5,8.1,🟡 Watch
 2026-12-17,PLTR,194.8,2.0,4.5,8.1,🟡 Watch
+2026-12-17,SPCX,152.41,2.5,4.0,8.1,🟡 Watch
 2026-12-17,STX,630.78,2.0,4.5,8.1,🟡 Watch
 2026-12-17,DELL,349.76,3.0,3.0,7.6,🟡 Watch
 2026-12-17,ALAB,237.81,2.0,4.0,7.5,🟡 Watch
@@ -20,6 +22,7 @@ date,ticker,close,fund_score,tech_score,composite,signal
 2026-12-17,KLAC,151.3,2.0,2.5,5.7,🟡 Watch
 2026-12-17,MRVL,176.68,2.0,2.5,5.7,🟡 Watch
 2026-12-17,TER,255.2,2.0,2.5,5.7,🟡 Watch
+2026-12-17,MU,859.81,0.5,4.0,5.5,⚠️ Earnings risk
 2026-12-17,RPI.L,560.0,0.5,4.0,5.5,🟡 Tight-stop trade
 2026-12-17,SMCI,25.44,2.5,1.5,5.1,🟡 Watch
 2026-12-17,ZS,268.91,1.0,3.0,4.9,🟡 Watch
@@ -31,6 +34,7 @@ date,ticker,close,fund_score,tech_score,composite,signal
 2026-12-17,VST,135.5,1.0,2.5,4.3,🟡 Watch
 2026-12-17,KNOS.L,1151.0,0.0,3.5,4.2,🟡 Tight-stop trade
 2026-12-17,META,703.8,-1.0,4.5,4.1,🟠 Avoid
+2026-12-17,SKHY,136.82,-0.5,4.0,4.1,🟡 Tight-stop trade
 2026-12-17,ASML,1396.2,2.0,1.1,4.0,🟡 Watch
 2026-12-17,VRT,190.33,2.5,0.5,3.9,🟡 Watch
 2026-12-17,CRDO,107.14,2.0,0.5,3.3,🟡 Watch
