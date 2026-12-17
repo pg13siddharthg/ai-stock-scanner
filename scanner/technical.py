@@ -23,7 +23,11 @@ def _trend(d: pd.DataFrame) -> pd.Series:
         [1.0, -1.0, 0.5, -0.5],
         default=0.0,
     )
-    return pd.Series(score, index=d.index).where(d["sma200"].notna())
+    out = pd.Series(score, index=d.index)
+    # recent listings have no 200-day average yet: judge the trend on the 50-day (or 20-day) alone
+    short = pd.Series(np.where(d["Close"] > d["sma50"].fillna(d["sma20"]), 0.5, -0.5), index=d.index)
+    out = out.where(d["sma200"].notna(), short)
+    return out.where(d["sma50"].notna() | d["sma20"].notna())
 
 
 def _macd(d: pd.DataFrame) -> pd.Series:
@@ -93,7 +97,9 @@ def score_history(prices: pd.DataFrame, bench_close: pd.Series | None = None) ->
 def describe(row: pd.Series) -> str:
     """A short plain-English reason for today's technical reading."""
     bits = []
-    if row["t_trend"] >= 1:
+    if pd.isna(row.get("sma200")):
+        bits.append(f"new listing, {'above' if row['t_trend'] > 0 else 'below'} its recent average")
+    elif row["t_trend"] >= 1:
         bits.append("uptrend (above 50 & 200DMA)")
     elif row["t_trend"] <= -1:
         bits.append("downtrend")

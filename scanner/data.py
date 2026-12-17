@@ -19,6 +19,7 @@ log = logging.getLogger("scanner")
 
 BENCHMARKS = {"US": "QQQ", "UK": "^FTMC"}  # Nasdaq-100 ETF, FTSE 250 index
 FUNDAMENTALS_MAX_AGE_DAYS = 6
+MIN_DAYS = 40  # recent listings (e.g. IPOs this year) are scored once they have ~2 months of prices
 CACHE_PATH = Path("data/fundamentals_cache.json")
 CACHE_VERSION = 2  # bump when new fields are added, so the cache refreshes once
 
@@ -40,22 +41,31 @@ def get_prices(tickers: list[str], period: str = "4y") -> dict[str, pd.DataFrame
     """Daily OHLCV for each ticker, oldest first. Tickers that fail are left out."""
     import yfinance as yf
 
-    raw = yf.download(
-        tickers, period=period, interval="1d", group_by="ticker",
-        auto_adjust=True, threads=True, progress=False,
-    )
-    out = {}
-    for t in tickers:
+    def extract(raw, t):
         try:
             df = raw[t] if isinstance(raw.columns, pd.MultiIndex) else raw
             df = df[["Open", "High", "Low", "Close", "Volume"]].dropna(subset=["Close"])
-            if len(df) >= 220:  # need ~200 days for the 200-day average
-                df.index = pd.to_datetime(df.index).tz_localize(None)
-                out[t] = df
-            else:
-                log.warning("%s: only %d days of prices, skipped", t, len(df))
         except (KeyError, TypeError):
+            return None
+        return df if len(df) else None
+
+    raw = yf.download(tickers, period=period, interval="1d", group_by="ticker",
+                      auto_adjust=True, threads=True, progress=False)
+    out = {}
+    for t in tickers:
+        df = extract(raw, t)
+        if df is None:  # Yahoo sometimes drops a ticker from a big batch: try it on its own
+            time.sleep(1)
+            one = yf.download(t, period=period, interval="1d", group_by="ticker",
+                              auto_adjust=True, threads=False, progress=False)
+            df = extract(one, t)
+        if df is None:
             log.warning("%s: no price data (delisted or wrong ticker?)", t)
+        elif len(df) < MIN_DAYS:
+            log.warning("%s: only %d days of prices, skipped", t, len(df))
+        else:
+            df.index = pd.to_datetime(df.index).tz_localize(None)
+            out[t] = df
     return out
 
 

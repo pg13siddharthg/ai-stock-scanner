@@ -107,6 +107,14 @@ footer{margin-top:30px;color:var(--muted);font-size:12.5px;line-height:1.6}
 .range .mark{position:absolute;top:-5px;width:3px;height:16px;background:var(--ink);border-radius:2px}
 .range .mean{position:absolute;top:-2px;width:10px;height:10px;border-radius:50%;background:var(--blue);margin-left:-5px}
 .range .ends{display:flex;justify-content:space-between;font-size:11.5px;color:var(--muted)}
+.qread{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px 14px;margin-bottom:14px}
+.qread .qh{font-size:12px;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);font-weight:600}
+.qread .qhead{font-weight:600;font-size:15px;margin:4px 0 8px}
+.qread .qsub{font-size:12px;color:var(--muted);margin:8px 0 2px}
+.qread ul{list-style:none;margin:0;padding:0;font-size:13.5px}
+.qread li{display:grid;grid-template-columns:22px 1fr;padding:2px 0}
+.fbar{display:flex;align-items:center;justify-content:space-between;gap:10px;background:var(--card);border:1px solid var(--blue);border-radius:10px;padding:8px 12px;margin-bottom:10px;font-size:14px}
+.fbar button{font:inherit;font-size:13px;border:1px solid var(--line);background:var(--soft);color:var(--ink);border-radius:8px;padding:5px 10px;cursor:pointer}
 svg.qbars{width:100%;height:120px;display:block}
 @media (max-width:720px){
   .main{grid-template-columns:28px minmax(0,1fr) auto;grid-template-areas:"r n s" "r c c";row-gap:8px}
@@ -134,7 +142,7 @@ svg.qbars{width:100%;height:120px;display:block}
   <h2>Best in each category</h2>
   <div class="best" id="best"></div>
 
-  <h2>All stocks</h2>
+  <h2 id="allh">All stocks</h2>
   <div class="controls">
     <input id="q" type="search" placeholder="Search ticker or company">
     <div class="seg" id="mkt"><button data-v="" class="on">All</button><button data-v="US">US</button><button data-v="UK">UK</button></div>
@@ -215,7 +223,11 @@ function chips(){
   $("chips").innerHTML = ORDER.filter(s => counts[s]).map(s =>
     `<button class="chip ${state.sig === s ? "on" : ""}" data-s="${esc(s)}">${esc(s)}<b>${counts[s]}</b></button>`).join("");
   $("chips").querySelectorAll(".chip").forEach(b => b.onclick = () => {
-    state.sig = state.sig === b.dataset.s ? "" : b.dataset.s; chips(); list();
+    state.sig = state.sig === b.dataset.s ? "" : b.dataset.s;
+    if (state.sig) { state.q = ""; $("q").value = ""; state.cat = ""; $("cat").value = ""; state.mkt = "";
+      $("mkt").querySelectorAll("button").forEach(x => x.classList.toggle("on", x.dataset.v === "")); }
+    chips(); list();
+    if (state.sig) $("allh").scrollIntoView({behavior:"smooth"});
   });
 }
 
@@ -277,11 +289,90 @@ function qbars(qs, cur){
     <svg class="qbars" viewBox="0 0 ${w} ${h}">${bars}</svg>`;
 }
 
+function quickRead(r){
+  const p = r.profile || {}, cur = p.financialCurrency || (r.currency === "GBp" ? "GBP" : "USD");
+  const peer = (meta.peer_medians || {})[r.category] || {};
+  const good = [], bad = [];
+  const g = p.revenueGrowth, gNext = p.rev_growth_next_year, om = p.operatingMargins, gm = p.grossMargins;
+  // growth
+  if (g != null) {
+    if (g >= 0.25) good.push(`Fast growth: revenue up ${pct(g,0)} on a year ago`);
+    else if (g >= 0.10) good.push(`Solid growth: revenue up ${pct(g,0)}`);
+    else if (g < 0) bad.push(`Revenue is shrinking (${pct(g,0)} on a year ago)`);
+    else bad.push(`Slow growth for an AI name: revenue up only ${pct(g,0)}`);
+  }
+  if (g != null && gNext != null && gNext < g - 0.10) bad.push(`Growth expected to slow next year (${pct(gNext,0)} forecast)`);
+  if (g != null && gNext != null && gNext > g + 0.05) good.push(`Growth expected to speed up next year (${pct(gNext,0)} forecast)`);
+  // profitability
+  if (om != null) {
+    if (om < 0) bad.push(`Loss-making: operating margin ${pct(om,0)}`);
+    else if (om >= 0.25) good.push(`Highly profitable: ${pct(om,0)} operating margin`);
+    else if (peer.operatingMargins != null && om < peer.operatingMargins * 0.6) bad.push(`Margins well below peers (${pct(om,0)} vs ${pct(peer.operatingMargins,0)})`);
+  }
+  if (gm != null && peer.grossMargins != null && gm > peer.grossMargins + 0.10) good.push(`Pricing power: gross margin ${pct(gm,0)} vs ${pct(peer.grossMargins,0)} for peers`);
+  // valuation
+  const pe = p.forwardPE, pePeer = peer.forwardPE;
+  if (pe != null && pe > 0 && pePeer) {
+    if (pe > pePeer * 1.4) bad.push(`Expensive: ${num(pe,0)}x forward earnings vs ${num(pePeer,0)}x for peers`);
+    else if (pe < pePeer * 0.75) good.push(`Cheaper than peers: ${num(pe,0)}x forward earnings vs ${num(pePeer,0)}x`);
+  } else if (pe != null && pe < 0) bad.push("No forward earnings expected, so it can't be valued on profits");
+  if (p.trailingPegRatio != null) {
+    if (p.trailingPegRatio < 1 && p.trailingPegRatio > 0) good.push(`Reasonably priced for its growth (PEG ${num(p.trailingPegRatio,1)})`);
+    else if (p.trailingPegRatio > 3) bad.push(`Price runs well ahead of growth (PEG ${num(p.trailingPegRatio,1)})`);
+  }
+  if (p.priceToSalesTrailing12Months > 25) bad.push(`Very rich on sales: ${num(p.priceToSalesTrailing12Months,0)}x revenue, so little room for a miss`);
+  // balance sheet
+  const cash = p.totalCash, debt = p.totalDebt, fcf = p.freeCashflow;
+  if (cash != null && debt != null) {
+    if (cash > debt * 1.2) good.push(`Strong balance sheet: net cash of ${money(cash - debt, cur)}`);
+    else if (p.debtToEquity != null && p.debtToEquity > 150) bad.push(`High debt: ${money(debt, cur)}, ${num(p.debtToEquity/100,1)}x equity`);
+    else if (debt > cash * 3 && fcf != null && fcf > 0 && debt > fcf * 5) bad.push(`Debt of ${money(debt, cur)} is more than 5 years of free cash flow`);
+  }
+  if (fcf != null) {
+    if (fcf < 0) bad.push(`Burning cash: free cash flow ${money(fcf, cur)}${debt != null && debt > (cash || 0) ? ", and it already carries net debt" : ""}`);
+    else if (p.totalRevenue && fcf / p.totalRevenue > 0.2) good.push(`Converts ${pct(fcf / p.totalRevenue,0)} of revenue into free cash`);
+  }
+  // analysts and price
+  const up = p.targetMeanPrice != null ? p.targetMeanPrice / r.close - 1 : null;
+  if (up != null) {
+    if (up > 0.25) good.push(`Analysts see ${pct(up,0)} upside to their average target`);
+    else if (up < 0) bad.push(`Already above the average analyst target (${pct(up,0)})`);
+  }
+  if (p.recommendationMean != null && p.recommendationMean <= 1.8 && (p.numberOfAnalystOpinions || 0) >= 10) good.push(`Strong analyst backing (${p.numberOfAnalystOpinions} analysts, mostly buy)`);
+  if (p.fiftyTwoWeekHigh && r.close >= p.fiftyTwoWeekHigh * 0.97) good.push("Trading near its 52-week high: the market agrees for now");
+  else if (p.fiftyTwoWeekHigh && r.close < p.fiftyTwoWeekHigh * 0.65) bad.push(`${pct(1 - r.close / p.fiftyTwoWeekHigh,0)} below its 52-week high`);
+  if (p.beta > 1.8) bad.push(`Volatile: moves about ${num(p.beta,1)}x the market, so size positions smaller`);
+  if (r.fund_inputs < 3) bad.push("Thin analyst coverage, so the fundamental score is less reliable");
+
+  // headline
+  const growing = g != null && g >= 0.15, profitable = om != null && om >= 0.15, losing = om != null && om < 0;
+  const pricey = pe != null && pePeer && pe > pePeer * 1.4, cheap = pe != null && pe > 0 && pePeer && pe < pePeer * 0.75;
+  const netDebt = cash != null && debt != null && debt > cash * 1.5;
+  let head;
+  if (growing && profitable && pricey) head = "High-quality grower, but priced for it. Upside depends on beating already-high expectations.";
+  else if (growing && profitable) head = "High-quality grower at a reasonable price for its sector.";
+  else if (growing && losing) head = "Fast-growing but not yet profitable. Swings with sentiment and funding conditions.";
+  else if (cheap && !growing) head = "Cheaper than peers, with slower growth. A value angle, not a momentum story.";
+  else if (netDebt && !growing) head = "Slow growth with significant debt. Needs a clear catalyst to work.";
+  else if (growing) head = "Growing well. Check margins and valuation against peers below.";
+  else head = "Mixed picture. Strengths and concerns roughly balance.";
+  if (!good.length && !bad.length) return "";
+  const li = (arr, icon) => arr.slice(0, 5).map(t => `<li><span>${icon}</span><span>${esc(t)}</span></li>`).join("");
+  return `<div class="qread">
+    <div class="qh">Quick read</div>
+    <div class="qhead">${esc(head)}</div>
+    ${good.length ? `<div class="qsub">Strengths</div><ul>${li(good, "✅")}</ul>` : ""}
+    ${bad.length ? `<div class="qsub">Watch out for</div><ul>${li(bad, "⚠️")}</ul>` : ""}
+    <div class="ft">Automated read from the figures below, using fixed rules. Not a human analyst's view.</div>
+  </div>`;
+}
+
 function fundamentals(r){
   const p = r.profile || {}, cur = p.financialCurrency || (r.currency === "GBp" ? "GBP" : "USD");
   if (!Object.keys(p).length) return `<div class="empty">No fundamental data yet. It is fetched weekly.</div>`;
   const rec = p.recommendationKey ? p.recommendationKey.replace(/_/g," ") : "—";
   return `
+    ${quickRead(r)}
     <div class="ft">${esc(p.sector || "")}${p.industry ? " · " + esc(p.industry) : ""}</div>
     ${p.longBusinessSummary ? `<p class="biz">${esc(p.longBusinessSummary)}</p>` : ""}
     <div class="fgrid">
@@ -396,7 +487,9 @@ function list(openFirst){
     (!q || r.ticker.toLowerCase().includes(q) || r.company.toLowerCase().includes(q)));
   const k = state.sort;
   rs.sort((a,b) => k === "rank_overall" ? a.rank_overall - b.rank_overall : b[k] - a[k]);
-  $("list").innerHTML = rs.length ? rs.map(item).join("") : `<div class="empty">No stocks match these filters.</div>`;
+  const fbar = state.sig ? `<div class="fbar"><span>Showing <b>${esc(state.sig)}</b>: ${rs.length} stock${rs.length === 1 ? "" : "s"}</span><button id="clearsig">Show all</button></div>` : "";
+  $("list").innerHTML = fbar + (rs.length ? rs.map(item).join("") : `<div class="empty">No stocks match these filters.</div>`);
+  if (state.sig) $("clearsig").onclick = () => { state.sig = ""; chips(); list(); };
   $("list").querySelectorAll(".item .main").forEach(m => m.onclick = () => m.parentElement.classList.toggle("open"));
   $("list").querySelectorAll(".tabs button").forEach(b => b.onclick = () => {
     const d = b.closest(".detail");
