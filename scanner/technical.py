@@ -81,7 +81,19 @@ def _relative(d: pd.DataFrame, bench_close: pd.Series | None) -> pd.Series:
     return (diff / 0.03).clip(-1, 1).round(2)
 
 
-def score_history(prices: pd.DataFrame, bench_close: pd.Series | None = None) -> pd.DataFrame:
+PARTS = ["t_trend", "t_macd", "t_momentum", "t_volume", "t_relative"]
+EQUAL_WEIGHTS = {p: 1.0 for p in PARTS}
+
+
+def combine(d: pd.DataFrame, weights: dict | None = None) -> pd.Series:
+    """Weighted sum of the parts, kept on the -5 to +5 scale. The learning engine sets the weights."""
+    w = weights or EQUAL_WEIGHTS
+    total = sum(d[p] * w.get(p, 1.0) for p in PARTS)
+    return total.where(d[PARTS].notna().all(axis=1)).clip(-5, 5).round(1)
+
+
+def score_history(prices: pd.DataFrame, bench_close: pd.Series | None = None,
+                  weights: dict | None = None) -> pd.DataFrame:
     """Indicators plus each score part and the total, one row per day."""
     d = add_all(prices)
     d["t_trend"] = _trend(d)
@@ -89,8 +101,7 @@ def score_history(prices: pd.DataFrame, bench_close: pd.Series | None = None) ->
     d["t_momentum"] = _momentum(d)
     d["t_volume"] = _volume(d)
     d["t_relative"] = _relative(d, bench_close)
-    parts = ["t_trend", "t_macd", "t_momentum", "t_volume", "t_relative"]
-    d["tech_score"] = d[parts].sum(axis=1, min_count=len(parts)).clip(-5, 5).round(1)
+    d["tech_score"] = combine(d, weights)
     return d
 
 

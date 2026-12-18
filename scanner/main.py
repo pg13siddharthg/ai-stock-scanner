@@ -18,7 +18,7 @@ from pathlib import Path
 
 import pandas as pd
 
-from . import backtest, fundamental, report, signals, technical
+from . import backtest, engine, fundamental, report, scorecard, signals, technical
 from .data import BENCHMARKS, parse_date
 
 logging.basicConfig(level=logging.INFO, format="%(levelname)s %(message)s")
@@ -29,6 +29,10 @@ def load_universe(path: str) -> pd.DataFrame:
     u = pd.read_csv(path)
     u["in_scan"] = u["in_scan"].astype(str).str.upper().isin(["TRUE", "YES", "Y", "1"])
     return u[u["in_scan"]].reset_index(drop=True)
+
+
+def demo_scorecard() -> dict:
+    return {"days": 0, "demo": True}
 
 
 def run(args) -> pd.DataFrame:
@@ -49,12 +53,26 @@ def run(args) -> pd.DataFrame:
         funds = data.get_fundamentals(list(prices), force=args.refresh_fundamentals)
 
     today = date.today()
+    # 1. indicators and the five technical parts for every stock
+    hists = {u["ticker"]: technical.score_history(prices[u["ticker"]], bench.get(u["market"]))
+             for _, u in universe.iterrows() if u["ticker"] in prices}
+
+    # 2. the learning engine: retrain about monthly, then score with its current weights
+    model = engine.load()
+    if engine.due(model, force=args.retrain) and not args.demo:
+        model = engine.retrain(hists, model)
+    elif args.demo and args.retrain:
+        model = engine.retrain(hists, model)
+    weights = model["weights"]
+    for h in hists.values():
+        h["tech_score"] = technical.combine(h, weights)
+
     rows, skipped = [], [t for t in tickers if t not in prices]
     for _, u in universe.iterrows():
         t = u["ticker"]
         if t not in prices:
             continue
-        hist = technical.score_history(prices[t], bench.get(u["market"]))
+        hist = hists[t]
         last = hist.iloc[-1]
         if pd.isna(last["tech_score"]):
             skipped.append(t)
@@ -103,7 +121,13 @@ def run(args) -> pd.DataFrame:
     medians = {c: {k: (None if pd.isna(v) else round(float(v), 3)) for k, v in g[peer_keys]
                    .apply(pd.to_numeric, errors="coerce").median().items()}
                for c, g in prof.groupby("category")}
+    if not args.demo:
+        report.append_history(df, "data/history.csv", today)
+    card = scorecard.build("data/history.csv", prices) if not args.demo else demo_scorecard()
     meta = {
+        "engine": {k: model.get(k) for k in ("version", "weights", "trained", "promoted_on",
+                                               "last_check", "history")},
+        "scorecard": card,
         "peer_medians": medians,
         "run_date": today.isoformat(), "demo": args.demo, "scanned": len(df),
         "skipped": skipped, "latest_bar": df["last_bar"].max() if len(df) else "",
@@ -115,9 +139,6 @@ def run(args) -> pd.DataFrame:
     Path("docs").mkdir(exist_ok=True)
     report.write_dashboard(df, meta, "docs/index.html")
     report.write_results_csv(df, "docs/results.csv", today)
-    if not args.demo:
-        report.append_history(df, "data/history.csv", today)
-
     topic = os.environ.get("NTFY_TOPIC")
     if topic and not args.no_alert:
         report.send_ntfy(df, meta, topic)
@@ -132,6 +153,7 @@ def main():
     p.add_argument("--demo", action="store_true", help="use made-up data (offline)")
     p.add_argument("--no-alert", action="store_true", help="do not send the phone alert")
     p.add_argument("--refresh-fundamentals", action="store_true", help="ignore the weekly cache")
+    p.add_argument("--retrain", action="store_true", help="retrain the learning engine now")
     p.add_argument("--universe", default="universe.csv")
     run(p.parse_args())
 

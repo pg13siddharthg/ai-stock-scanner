@@ -38,7 +38,7 @@ def write_results_csv(df: pd.DataFrame, path: str, today: date) -> None:
 
 
 def append_history(df: pd.DataFrame, path: str, today: date) -> None:
-    h = df[["ticker", "close", "fund_score", "tech_score", "composite", "signal"]].copy()
+    h = df[["ticker", "close", "fund_score", "tech_score", "composite", "signal", "top_pick"]].copy()
     h.insert(0, "date", today.isoformat())
     p = Path(path)
     if p.exists():
@@ -88,6 +88,9 @@ def alert_text(df: pd.DataFrame, meta: dict) -> tuple[str, str]:
     if len(exits):
         lines.append("🔴 Exit / avoid: " + ", ".join(exits["ticker"].head(6)))
     lines.append("🏆 Top 5: " + ", ".join(df["ticker"].head(5)))
+    lc = (meta.get("engine") or {}).get("last_check") or {}
+    if lc.get("date") == meta["run_date"]:
+        lines.append(f"🧠 Engine retrained: {'new weights adopted (v' + str(meta['engine'].get('version')) + ')' if lc.get('promoted') else 'kept current weights'}")
     if meta.get("skipped"):
         lines.append("No data for: " + ", ".join(meta["skipped"][:8]))
     stale = meta.get("latest_bar") and (
