@@ -18,7 +18,7 @@ from pathlib import Path
 
 import pandas as pd
 
-from . import backtest, engine, fundamental, report, scorecard, signals, technical
+from . import backtest, changes, engine, fundamental, report, scorecard, signals, technical
 from .data import BENCHMARKS, parse_date
 
 logging.basicConfig(level=logging.INFO, format="%(levelname)s %(message)s")
@@ -29,6 +29,14 @@ def load_universe(path: str) -> pd.DataFrame:
     u = pd.read_csv(path)
     u["in_scan"] = u["in_scan"].astype(str).str.upper().isin(["TRUE", "YES", "Y", "1"])
     return u[u["in_scan"]].reset_index(drop=True)
+
+
+def demo_changes(df: pd.DataFrame) -> dict:
+    t = df["ticker"].tolist()
+    return {"previous": "demo", "items": [
+        {"ticker": t[0], "kind": "top_in", "text": f"{t[0]} is a new top pick (was Watch)"},
+        {"ticker": t[3], "kind": "up", "text": f"{t[3]} upgraded: Watch → Tight-stop trade"},
+        {"ticker": t[-1], "kind": "down", "text": f"{t[-1]} downgraded: No action → Avoid"}]}
 
 
 def demo_scorecard() -> dict:
@@ -124,6 +132,9 @@ def run(args) -> pd.DataFrame:
     medians = {c: {k: (None if pd.isna(v) else round(float(v), 3)) for k, v in g[peer_keys]
                    .apply(pd.to_numeric, errors="coerce").median().items()}
                for c, g in prof.groupby("category")}
+    diff = demo_changes(df) if args.demo else changes.compare(df, "data/history.csv", today.isoformat())
+    kinds = {i["ticker"]: i["kind"] for i in diff["items"]}
+    df["change"] = df["ticker"].map(kinds).fillna("")
     if not args.demo:
         report.append_history(df, "data/history.csv", today)
     card = scorecard.build("data/history.csv", prices) if not args.demo else demo_scorecard()
@@ -131,6 +142,7 @@ def run(args) -> pd.DataFrame:
         "engine": {k: model.get(k) for k in ("version", "weights", "trained", "promoted_on",
                                                "last_check", "history")},
         "scorecard": card,
+        "changes": diff,
         "peer_medians": medians,
         "run_date": today.isoformat(), "demo": args.demo, "scanned": len(df),
         "skipped": skipped, "latest_bar": df["last_bar"].max() if len(df) else "",

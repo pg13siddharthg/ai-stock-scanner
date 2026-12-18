@@ -116,6 +116,10 @@ footer{margin-top:30px;color:var(--muted);font-size:12.5px;line-height:1.6}
 .fbar{display:flex;align-items:center;justify-content:space-between;gap:10px;background:var(--card);border:1px solid var(--blue);border-radius:10px;padding:8px 12px;margin-bottom:10px;font-size:14px}
 .fbar button{font:inherit;font-size:13px;border:1px solid var(--line);background:var(--soft);color:var(--ink);border-radius:8px;padding:5px 10px;cursor:pointer}
 .gloss p{font-size:13.5px;line-height:1.55;margin:0 0 10px}.gloss p:last-child{margin:0}
+.chlist{list-style:none;margin:0 0 6px;padding:0;font-size:14px}
+.chlist li{display:grid;grid-template-columns:26px 1fr;padding:6px 0;border-bottom:1px solid var(--line);cursor:pointer}
+.chlist li:last-child{border-bottom:0}
+.chg{font-size:11px;font-weight:600;padding:1px 6px;border-radius:4px;background:var(--amber-bg);color:var(--amber);margin-left:6px;vertical-align:2px;white-space:nowrap}
 .engine{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:10px}
 .ecard{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px}
 .ecard h4{margin:0 0 8px;font-size:12px;text-transform:uppercase;letter-spacing:.05em;color:var(--muted)}
@@ -145,6 +149,9 @@ svg.qbars{width:100%;height:120px;display:block}
     <div class="sub" id="sub"></div>
     <div id="demo"></div>
   </header>
+
+  <h2>🆕 What changed</h2>
+  <div id="changes"></div>
 
   <h2>⭐ Top picks today</h2>
   <div id="picks"></div>
@@ -542,7 +549,7 @@ function item(r){
   <div class="item" data-t="${esc(r.ticker)}">
     <div class="main">
       <div class="rank">${r.rank_overall}</div>
-      <div class="name"><div class="tk">${r.top_pick ? `<span class="star">★</span>` : ""}${esc(r.ticker)}<span class="mk">${r.market}</span></div><div class="co">${esc(r.company)} · ${esc(r.category)}</div></div>
+      <div class="name"><div class="tk">${r.top_pick ? `<span class="star">★</span>` : ""}${esc(r.ticker)}<span class="mk">${r.market}</span>${r.change && CHG[r.change] ? `<span class="chg">${CHG[r.change][0]} ${CHG[r.change][1]}</span>` : ""}</div><div class="co">${esc(r.company)} · ${esc(r.category)}</div></div>
       <div class="price">${px(r, r.close)}<br><span class="${r.chg_1d >= 0 ? "up" : "dn"}">${sgn(r.chg_1d)}%</span></div>
       <div class="comp"><span class="num">${sgn(r.composite)} <span class="ft ftm">Fund ${sgn(r.fund_score)} · Tech ${sgn(r.tech_score)} · #${r.rank_category} in category</span></span>${compBar(r.composite)}</div>
       <div class="sig">${pill(r.signal)}<span class="ft">Fund ${sgn(r.fund_score)} · Tech ${sgn(r.tech_score)} · #${r.rank_category} in category</span></div>
@@ -601,6 +608,20 @@ function engineSection(){
     <div class="ecard"><h4>Fundamentals</h4><p class="etext">${fund}</p></div>`;
 }
 
+const CHG = {top_in:["⭐","New top pick"], up:["⬆️","Upgraded"], top_out:["↘️","Left top picks"], down:["⬇️","Downgraded"], earnings:["⚠️","Earnings soon"], new:["➕","Added"]};
+function changesSection(){
+  const C = meta.changes || {}, items = C.items || [];
+  if (!C.previous) { $("changes").innerHTML = `<div class="nopick">Changes show from the second scan onwards.</div>`; return; }
+  if (!items.length) { $("changes").innerHTML = `<div class="nopick">Nothing changed since the last scan${C.previous !== "demo" ? ` (${fmtDate(C.previous)})` : ""}.</div>`; return; }
+  $("changes").innerHTML = `<div class="ecard"><ul class="chlist">${items.map(i =>
+    `<li data-t="${esc(i.ticker)}"><span>${CHG[i.kind][0]}</span><span>${esc(i.text)}</span></li>`).join("")}</ul>
+    <div class="ft">Compared with the scan on ${C.previous === "demo" ? "the previous day" : fmtDate(C.previous)}. Tap a line to see the stock.</div></div>`;
+  $("changes").querySelectorAll("li").forEach(li => li.onclick = () => {
+    state.q = li.dataset.t; $("q").value = li.dataset.t; state.cat = ""; $("cat").value = ""; state.sig = ""; chips(); list(true);
+    $("allh").scrollIntoView({behavior:"smooth"});
+  });
+}
+
 function picks(){
   const ps = rows.filter(r => r.top_pick).sort((a,b) => b.composite - a.composite);
   if (!ps.length) { $("picks").innerHTML = `<div class="nopick">No stock passed every check today. That's normal: no trade is better than a weak one. The best candidates are still ranked below.</div>`; return; }
@@ -652,7 +673,7 @@ function controls(){
   });
 }
 
-header(); picks(); chips(); best(); engineSection(); controls(); list();
+header(); changesSection(); picks(); chips(); best(); engineSection(); controls(); list();
 if ("serviceWorker" in navigator && location.protocol === "https:") navigator.serviceWorker.register("sw.js");
 </script>
 </body>

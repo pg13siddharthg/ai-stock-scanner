@@ -65,13 +65,28 @@ def alert_text(df: pd.DataFrame, meta: dict) -> tuple[str, str]:
     tight = df[df["signal"] == TIGHT]
     earn = df[df["signal"] == EARN]
     exits = df[df["signal"] == EXIT]
-    title = f"AI scan {d}: {len(picks)} top pick{'s' if len(picks) != 1 else ''}"
+    ch = (meta.get("changes") or {}).get("items", [])
+    new_tops = [i for i in ch if i["kind"] == "top_in"]
+    if new_tops:
+        title = f"AI scan {d}: {len(new_tops)} new top pick{'s' if len(new_tops) != 1 else ''}"
+    else:
+        title = f"AI scan {d}: {len(picks)} top pick{'s' if len(picks) != 1 else ''}, {len(ch) or 'no'} change{'s' if len(ch) != 1 else ''}"
     if len(earn):
         title += f", {len(earn)} earnings soon"
     if meta.get("demo"):
         title = "[DEMO] " + title
 
     lines = []
+    if (meta.get("changes") or {}).get("previous"):
+        if ch:
+            lines.append("🆕 WHAT CHANGED SINCE LAST SCAN")
+            icon = {"top_in": "⭐", "up": "⬆️", "top_out": "↘️", "down": "⬇️", "earnings": "⚠️", "new": "➕"}
+            lines += [f"{icon[i['kind']]} {i['text']}" for i in ch[:8]]
+            if len(ch) > 8:
+                lines.append(f"…and {len(ch) - 8} more on the dashboard")
+        else:
+            lines.append("🆕 No changes since the last scan.")
+        lines.append("")
     if len(picks):
         lines.append("⭐ TOP PICKS (passed every check)")
         lines += [_line(r) for _, r in picks.iterrows()]
@@ -103,6 +118,8 @@ def alert_text(df: pd.DataFrame, meta: dict) -> tuple[str, str]:
 def send_ntfy(df: pd.DataFrame, meta: dict, topic: str) -> None:
     title, body = alert_text(df, meta)
     headers = {"Title": title.encode("ascii", "ignore").decode(), "Tags": "chart_with_upwards_trend"}
+    if any(i["kind"] == "top_in" for i in (meta.get("changes") or {}).get("items", [])):
+        headers["Priority"] = "high"  # new top pick: worth a louder buzz
     if meta.get("dashboard_url"):
         headers["Click"] = meta["dashboard_url"]
         headers["Actions"] = f"view, Open dashboard, {meta['dashboard_url']}"
