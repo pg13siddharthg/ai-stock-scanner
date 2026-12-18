@@ -1,0 +1,128 @@
+{
+ "version": 1,
+ "weights": {
+  "t_trend": 1.6,
+  "t_macd": 0.36,
+  "t_momentum": 0.36,
+  "t_volume": 1.24,
+  "t_relative": 1.45
+ },
+ "trained": "2026-12-18",
+ "history": [
+  {
+   "date": "2026-12-18",
+   "promoted": true,
+   "challenger_excess": 0.0083,
+   "champion_excess": -0.0055,
+   "wins": 2,
+   "weights": {
+    "t_trend": 1.6,
+    "t_macd": 0.36,
+    "t_momentum": 0.36,
+    "t_volume": 1.24,
+    "t_relative": 1.45
+   }
+  }
+ ],
+ "last_check": {
+  "date": "2026-12-18",
+  "promoted": true,
+  "candidate_weights": {
+   "t_trend": 1.6,
+   "t_macd": 0.36,
+   "t_momentum": 0.36,
+   "t_volume": 1.24,
+   "t_relative": 1.45
+  },
+  "folds": [
+   {
+    "period": "2025-06-18 to 2025-12-10",
+    "challenger": {
+     "excess": 0.0196,
+     "raw": 0.0404,
+     "universe": 0.0209,
+     "hit_rate": 0.492,
+     "trades": 65,
+     "rounds": 13
+    },
+    "champion": {
+     "excess": 0.0045,
+     "raw": 0.0254,
+     "universe": 0.0209,
+     "hit_rate": 0.446,
+     "trades": 65,
+     "rounds": 13
+    },
+    "equal": {
+     "excess": 0.0045,
+     "raw": 0.0254,
+     "universe": 0.0209,
+     "hit_rate": 0.446,
+     "trades": 65,
+     "rounds": 13
+    }
+   },
+   {
+    "period": "2025-12-11 to 2026-06-10",
+    "challenger": {
+     "excess": 0.0393,
+     "raw": 0.0772,
+     "universe": 0.038,
+     "hit_rate": 0.492,
+     "trades": 65,
+     "rounds": 13
+    },
+    "champion": {
+     "excess": 0.0124,
+     "raw": 0.0504,
+     "universe": 0.038,
+     "hit_rate": 0.446,
+     "trades": 65,
+     "rounds": 13
+    },
+    "equal": {
+     "excess": 0.0124,
+     "raw": 0.0504,
+     "universe": 0.038,
+     "hit_rate": 0.446,
+     "trades": 65,
+     "rounds": 13
+    }
+   },
+   {
+    "period": "2026-06-11 to 2026-12-03",
+    "challenger": {
+     "excess": -0.0339,
+     "raw": -0.0403,
+     "universe": -0.0064,
+     "hit_rate": 0.354,
+     "trades": 65,
+     "rounds": 13
+    },
+    "champion": {
+     "excess": -0.0333,
+     "raw": -0.0397,
+     "universe": -0.0064,
+     "hit_rate": 0.354,
+     "trades": 65,
+     "rounds": 13
+    },
+    "equal": {
+     "excess": -0.0333,
+     "raw": -0.0397,
+     "universe": -0.0064,
+     "hit_rate": 0.354,
+     "trades": 65,
+     "rounds": 13
+    }
+   }
+  ],
+  "challenger_excess": 0.0083,
+  "champion_excess": -0.0055,
+  "wins": 2,
+  "rows_learned_from": 57135,
+  "stocks": 65,
+  "period": "2023-02-07 to 2026-12-03"
+ },
+ "promoted_on": "2026-12-18"
+}

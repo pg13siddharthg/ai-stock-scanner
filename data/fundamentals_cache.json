@@ -1,6 +1,6 @@
 {
  "NVDA": {
-  "fetched": "2026-12-17",
+  "fetched": "2026-12-18",
   "target_upside_pct": 68.4,
   "forward_pe": 8.288198,
   "analyst_count": 58,
@@ -24,7 +24,7 @@
    "trailingPE": 14.798066,
    "trailingPegRatio": null,
    "priceToSalesTrailing12Months": 9.13877,
-   "enterpriseToEbitda": 12.006,
+   "enterpriseToEbitda": 13.435,
    "freeCashflow": 77337624576.0,
    "totalCash": 76730998784.0,
    "totalDebt": 38712999936.0,
@@ -82,9 +82,9 @@
   "next_earnings": "2027-02-24"
  },
  "AMD": {
-  "fetched": "2026-12-17",
+  "fetched": "2026-12-18",
   "target_upside_pct": 26.8,
-  "forward_pe": 28.750656,
+  "forward_pe": 28.80698,
   "analyst_count": 49,
   "eps_rev_up30": 33.0,
   "eps_rev_down30": 4.0,
@@ -102,7 +102,7 @@
    "operatingMargins": 0.17820999,
    "profitMargins": 0.16769,
    "returnOnEquity": 0.1196,
-   "forwardPE": 28.750656,
+   "forwardPE": 28.80698,
    "trailingPE": 108.371796,
    "trailingPegRatio": null,
    "priceToSalesTrailing12Months": 18.474693,
@@ -164,7 +164,7 @@
   "next_earnings": "2027-02-02"
  },
  "AVGO": {
-  "fetched": "2026-12-17",
+  "fetched": "2026-12-18",
   "target_upside_pct": 29.0,
   "forward_pe": 12.677982,
   "analyst_count": 47,
@@ -246,9 +246,9 @@
   "next_earnings": "2027-03-03"
  },
  "MRVL": {
-  "fetched": "2026-12-17",
+  "fetched": "2026-12-18",
   "target_upside_pct": 44.2,
-  "forward_pe": 20.186066,
+  "forward_pe": 20.418127,
   "analyst_count": 38,
   "eps_rev_up30": 27.0,
   "eps_rev_down30": 0.0,
@@ -266,8 +266,8 @@
    "operatingMargins": 0.17999001,
    "profitMargins": 0.13595,
    "returnOnEquity": 0.08645,
-   "forwardPE": 20.186066,
-   "trailingPE": 54.871117,
+   "forwardPE": 20.418127,
+   "trailingPE": 110.42812,
    "trailingPegRatio": null,
    "priceToSalesTrailing12Months": 15.099478,
    "enterpriseToEbitda": 44.748,
@@ -328,7 +328,7 @@
   "next_earnings": "2027-03-04"
  },
  "ARM": {
-  "fetched": "2026-12-17",
+  "fetched": "2026-12-18",
   "target_upside_pct": 39.0,
   "forward_pe": 62.243683,
   "analyst_count": 40,
@@ -410,7 +410,7 @@
   "next_earnings": "2027-02-03"
  },
  "MU": {
-  "fetched": "2026-12-17",
+  "fetched": "2026-12-18",
   "target_upside_pct": 62.2,
   "forward_pe": 4.219549,
   "analyst_count": 45,
@@ -434,7 +434,7 @@
    "trailingPE": 11.567469,
    "trailingPegRatio": null,
    "priceToSalesTrailing12Months": 7.3266945,
-   "enterpriseToEbitda": 7.983,
+   "enterpriseToEbitda": 8.586,
    "freeCashflow": 29140250624.0,
    "totalCash": 43434000384.0,
    "totalDebt": 5178999808.0,
@@ -488,11 +488,10 @@
     "net": 37701000000.0
    }
   ],
-  "v": 2,
-  "next_earnings": "2026-12-17"
+  "v": 2
  },
  "SNDK": {
-  "fetched": "2026-12-17",
+  "fetched": "2026-12-18",
   "target_upside_pct": 131.0,
   "forward_pe": 2.721289,
   "analyst_count": 24,
@@ -574,9 +573,9 @@
   "next_earnings": "2027-02-10"
  },
  "STX": {
-  "fetched": "2026-12-17",
+  "fetched": "2026-12-18",
   "target_upside_pct": 54.7,
-  "forward_pe": 9.65358,
+  "forward_pe": 9.82638,
   "analyst_count": 24,
   "eps_rev_up30": 15.0,
   "eps_rev_down30": 1.0,
@@ -594,7 +593,7 @@
    "operatingMargins": 0.40488,
    "profitMargins": 0.31857002,
    "returnOnEquity": 2.5935102,
-   "forwardPE": 9.65358,
+   "forwardPE": 9.82638,
    "trailingPE": 33.077087,
    "trailingPegRatio": null,
    "priceToSalesTrailing12Months": 10.4937,
@@ -656,7 +655,7 @@
   "next_earnings": "2027-01-26"
  },
  "WDC": {
-  "fetched": "2026-12-17",
+  "fetched": "2026-12-18",
   "target_upside_pct": 49.9,
   "forward_pe": 9.57372,
   "analyst_count": 24,
@@ -680,7 +679,7 @@
    "trailingPE": 13.367218,
    "trailingPegRatio": null,
    "priceToSalesTrailing12Months": 9.822819,
-   "enterpriseToEbitda": 20.564,
+   "enterpriseToEbitda": 22.475,
    "freeCashflow": 2729499904.0,
    "totalCash": 1314000000.0,
    "totalDebt": 922000000.0,
@@ -738,7 +737,7 @@
   "next_earnings": "2027-01-28"
  },
  "TSM": {
-  "fetched": "2026-12-17",
+  "fetched": "2026-12-18",
   "target_upside_pct": 65.8,
   "forward_pe": 15.2434225,
   "analyst_count": 20,
@@ -761,7 +760,7 @@
    "trailingPE": 23.141283,
    "trailingPegRatio": null,
    "priceToSalesTrailing12Months": 0.37452018,
-   "enterpriseToEbitda": 3.036,
+   "enterpriseToEbitda": 3.309,
    "freeCashflow": 1042594725888.0,
    "totalCash": 4016968302592.0,
    "totalDebt": 1069741834240.0,
@@ -819,7 +818,7 @@
   "next_earnings": "2027-01-14"
  },
  "ASML": {
-  "fetched": "2026-12-17",
+  "fetched": "2026-12-18",
   "target_upside_pct": 41.7,
   "forward_pe": 21.810762,
   "analyst_count": 16,
@@ -849,9 +848,9 @@
    "debtToEquity": 8.897,
    "recommendationMean": 1.36585,
    "numberOfAnalystOpinions": 16.0,
-   "targetLowPrice": 830.35315,
-   "targetMeanPrice": 1978.8444,
-   "targetHighPrice": 2821.2568,
+   "targetLowPrice": 830.1749,
+   "targetMeanPrice": 1978.4196,
+   "targetHighPrice": 2820.6511,
    "fiftyTwoWeekLow": 1035.15,
    "fiftyTwoWeekHigh": 1999.96,
    "beta": 1.367,
@@ -900,9 +899,9 @@
   "next_earnings": "2027-01-27"
  },
  "AMAT": {
-  "fetched": "2026-12-17",
+  "fetched": "2026-12-18",
   "target_upside_pct": 66.3,
-  "forward_pe": 13.170615,
+  "forward_pe": 13.117711,
   "analyst_count": 35,
   "eps_rev_up30": 17.0,
   "eps_rev_down30": 5.0,
@@ -920,11 +919,11 @@
    "operatingMargins": 0.32944,
    "profitMargins": 0.29286,
    "returnOnEquity": 0.4337,
-   "forwardPE": 13.170615,
+   "forwardPE": 13.117711,
    "trailingPE": 25.87718,
    "trailingPegRatio": null,
    "priceToSalesTrailing12Months": 7.46247,
-   "enterpriseToEbitda": 19.965,
+   "enterpriseToEbitda": 21.396,
    "freeCashflow": 2394249984.0,
    "totalCash": 9338999808.0,
    "totalDebt": 7306999808.0,
@@ -982,9 +981,9 @@
   "next_earnings": "2027-02-11"
  },
  "LRCX": {
-  "fetched": "2026-12-17",
+  "fetched": "2026-12-18",
   "target_upside_pct": 67.7,
-  "forward_pe": 16.268211,
+  "forward_pe": 16.296495,
   "analyst_count": 30,
   "eps_rev_up30": 1.0,
   "eps_rev_down30": 0.0,
@@ -1002,7 +1001,7 @@
    "operatingMargins": 0.36951,
    "profitMargins": 0.3234,
    "returnOnEquity": 0.7012,
-   "forwardPE": 16.268211,
+   "forwardPE": 16.296495,
    "trailingPE": 29.754097,
    "trailingPegRatio": null,
    "priceToSalesTrailing12Months": 9.545223,
@@ -1064,9 +1063,9 @@
   "next_earnings": "2027-01-27"
  },
  "KLAC": {
-  "fetched": "2026-12-17",
+  "fetched": "2026-12-18",
   "target_upside_pct": 37.4,
-  "forward_pe": 21.333475,
+  "forward_pe": 21.27944,
   "analyst_count": 26,
   "eps_rev_up30": 20.0,
   "eps_rev_down30": 0.0,
@@ -1084,8 +1083,8 @@
    "operatingMargins": 0.4264,
    "profitMargins": 0.3625,
    "returnOnEquity": 0.91382,
-   "forwardPE": 21.333475,
-   "trailingPE": 37.9198,
+   "forwardPE": 21.27944,
+   "trailingPE": 38.015076,
    "trailingPegRatio": null,
    "priceToSalesTrailing12Months": 13.590308,
    "enterpriseToEbitda": 28.094,
@@ -1146,7 +1145,7 @@
   "next_earnings": "2027-01-28"
  },
  "ANET": {
-  "fetched": "2026-12-17",
+  "fetched": "2026-12-18",
   "target_upside_pct": 13.6,
   "forward_pe": 36.21493,
   "analyst_count": 29,
@@ -1228,9 +1227,9 @@
   "next_earnings": "2027-02-09"
  },
  "ALAB": {
-  "fetched": "2026-12-17",
+  "fetched": "2026-12-18",
   "target_upside_pct": 37.8,
-  "forward_pe": 32.874565,
+  "forward_pe": 32.79328,
   "analyst_count": 23,
   "eps_rev_up30": 17.0,
   "eps_rev_down30": 1.0,
@@ -1248,7 +1247,7 @@
    "operatingMargins": 0.25516,
    "profitMargins": 0.29643,
    "returnOnEquity": 0.28205,
-   "forwardPE": 32.874565,
+   "forwardPE": 32.79328,
    "trailingPE": 93.99605,
    "trailingPegRatio": null,
    "priceToSalesTrailing12Months": 26.708508,
@@ -1310,7 +1309,7 @@
   "next_earnings": "2027-02-09"
  },
  "CRDO": {
-  "fetched": "2026-12-17",
+  "fetched": "2026-12-18",
   "target_upside_pct": 83.9,
   "forward_pe": 10.853005,
   "analyst_count": 21,
@@ -1392,7 +1391,7 @@
   "next_earnings": "2027-03-03"
  },
  "COHR": {
-  "fetched": "2026-12-17",
+  "fetched": "2026-12-18",
   "target_upside_pct": 28.4,
   "forward_pe": 18.201649,
   "analyst_count": 26,
@@ -1416,7 +1415,7 @@
    "trailingPE": 59.496895,
    "trailingPegRatio": null,
    "priceToSalesTrailing12Months": 7.1581006,
-   "enterpriseToEbitda": 32.444,
+   "enterpriseToEbitda": 35.808,
    "freeCashflow": -1684611840.0,
    "totalCash": 1754929024.0,
    "totalDebt": 4346979840.0,
@@ -1474,7 +1473,7 @@
   "next_earnings": "2027-02-03"
  },
  "LITE": {
-  "fetched": "2026-12-17",
+  "fetched": "2026-12-18",
   "target_upside_pct": 46.8,
   "forward_pe": 17.443684,
   "analyst_count": 25,
@@ -1556,9 +1555,9 @@
   "next_earnings": "2027-02-02"
  },
  "VRT": {
-  "fetched": "2026-12-17",
+  "fetched": "2026-12-18",
   "target_upside_pct": 62.4,
-  "forward_pe": 19.19944,
+  "forward_pe": 19.27613,
   "analyst_count": 30,
   "eps_rev_up30": 23.0,
   "eps_rev_down30": 0.0,
@@ -1576,8 +1575,8 @@
    "operatingMargins": 0.21107,
    "profitMargins": 0.15995,
    "returnOnEquity": 0.46567002,
-   "forwardPE": 19.19944,
-   "trailingPE": 36.047348,
+   "forwardPE": 19.27613,
+   "trailingPE": 35.575703,
    "trailingPegRatio": null,
    "priceToSalesTrailing12Months": 5.5874653,
    "enterpriseToEbitda": 21.765,
@@ -1638,7 +1637,7 @@
   "next_earnings": "2027-02-10"
  },
  "ETN": {
-  "fetched": "2026-12-17",
+  "fetched": "2026-12-18",
   "target_upside_pct": 33.0,
   "forward_pe": 20.352886,
   "analyst_count": 26,
@@ -1706,8 +1705,8 @@
    {
     "q": "Jun 26",
     "rev": 8531000000.0,
-    "op": null,
-    "net": null
+    "op": 1392000000.0,
+    "net": 821000000.0
    },
    {
     "q": "Sep 26",
@@ -1720,7 +1719,7 @@
   "next_earnings": "2027-02-02"
  },
  "GEV": {
-  "fetched": "2026-12-17",
+  "fetched": "2026-12-18",
   "target_upside_pct": 38.1,
   "forward_pe": 30.470835,
   "analyst_count": 33,
@@ -1801,9 +1800,9 @@
   "next_earnings": "2027-01-27"
  },
  "CEG": {
-  "fetched": "2026-12-17",
+  "fetched": "2026-12-18",
   "target_upside_pct": 24.4,
-  "forward_pe": 20.00085,
+  "forward_pe": 20.031553,
   "analyst_count": 24,
   "eps_rev_up30": 0.0,
   "eps_rev_down30": 8.0,
@@ -1820,7 +1819,7 @@
    "operatingMargins": 0.17944999,
    "profitMargins": 0.12759,
    "returnOnEquity": 0.18344,
-   "forwardPE": 20.00085,
+   "forwardPE": 20.031553,
    "trailingPE": 21.54582,
    "trailingPegRatio": null,
    "priceToSalesTrailing12Months": 2.7515802,
@@ -1882,7 +1881,7 @@
   "next_earnings": "2027-02-24"
  },
  "VST": {
-  "fetched": "2026-12-17",
+  "fetched": "2026-12-18",
   "target_upside_pct": 46.2,
   "forward_pe": 14.187932,
   "analyst_count": 23,
@@ -1906,7 +1905,7 @@
    "trailingPE": 18.31081,
    "trailingPegRatio": null,
    "priceToSalesTrailing12Months": 2.2337275,
-   "enterpriseToEbitda": 8.377,
+   "enterpriseToEbitda": 8.603,
    "freeCashflow": 904124992.0,
    "totalCash": 2744000000.0,
    "totalDebt": 21767999488.0,
@@ -1964,7 +1963,7 @@
   "next_earnings": "2027-02-25"
  },
  "CRWV": {
-  "fetched": "2026-12-17",
+  "fetched": "2026-12-18",
   "target_upside_pct": 105.6,
   "forward_pe": -32.152157,
   "analyst_count": 41,
@@ -1988,7 +1987,7 @@
    "trailingPE": null,
    "trailingPegRatio": null,
    "priceToSalesTrailing12Months": 2.9398055,
-   "enterpriseToEbitda": 16.956,
+   "enterpriseToEbitda": 17.431,
    "freeCashflow": -19649423360.0,
    "totalCash": 4228000000.0,
    "totalDebt": 66220998656.0,
@@ -2046,7 +2045,7 @@
   "next_earnings": "2027-02-25"
  },
  "NBIS": {
-  "fetched": "2026-12-17",
+  "fetched": "2026-12-18",
   "target_upside_pct": 115.8,
   "forward_pe": -35.212673,
   "analyst_count": 22,
@@ -2128,7 +2127,7 @@
   "next_earnings": "2027-02-11"
  },
  "ORCL": {
-  "fetched": "2026-12-17",
+  "fetched": "2026-12-18",
   "target_upside_pct": 70.3,
   "forward_pe": 11.057253,
   "analyst_count": 40,
@@ -2152,7 +2151,7 @@
    "trailingPE": 20.479523,
    "trailingPegRatio": null,
    "priceToSalesTrailing12Months": 4.8422403,
-   "enterpriseToEbitda": 12.898,
+   "enterpriseToEbitda": 13.499,
    "freeCashflow": -53859749888.0,
    "totalCash": 34737999872.0,
    "totalDebt": 187853996032.0,
@@ -2210,9 +2209,9 @@
   "next_earnings": "2027-03-11"
  },
  "DELL": {
-  "fetched": "2026-12-17",
+  "fetched": "2026-12-18",
   "target_upside_pct": 35.7,
-  "forward_pe": 10.004251,
+  "forward_pe": 10.055921,
   "analyst_count": 26,
   "eps_rev_up30": 23.0,
   "eps_rev_down30": 0.0,
@@ -2230,8 +2229,8 @@
    "operatingMargins": 0.11321,
    "profitMargins": 0.08655,
    "returnOnEquity": null,
-   "forwardPE": 10.004251,
-   "trailingPE": 14.405272,
+   "forwardPE": 10.055921,
+   "trailingPE": 14.745363,
    "trailingPegRatio": null,
    "priceToSalesTrailing12Months": 1.2174835,
    "enterpriseToEbitda": 9.814,
@@ -2292,7 +2291,7 @@
   "next_earnings": "2027-02-25"
  },
  "SMCI": {
-  "fetched": "2026-12-17",
+  "fetched": "2026-12-18",
   "target_upside_pct": 71.4,
   "forward_pe": 3.6630354,
   "analyst_count": 15,
@@ -2313,7 +2312,7 @@
    "profitMargins": 0.067719996,
    "returnOnEquity": 0.32368,
    "forwardPE": 3.6630354,
-   "trailingPE": 5.542484,
+   "trailingPE": 5.367089,
    "trailingPegRatio": null,
    "priceToSalesTrailing12Months": 0.3106205,
    "enterpriseToEbitda": 4.763,
@@ -2374,9 +2373,9 @@
   "next_earnings": "2027-02-02"
  },
  "MSFT": {
-  "fetched": "2026-12-17",
+  "fetched": "2026-12-18",
   "target_upside_pct": 44.5,
-  "forward_pe": 18.14594,
+  "forward_pe": 18.12793,
   "analyst_count": 54,
   "eps_rev_up30": 0.0,
   "eps_rev_down30": 2.0,
@@ -2394,7 +2393,7 @@
    "operatingMargins": 0.47104,
    "profitMargins": 0.41169998,
    "returnOnEquity": 0.34221,
-   "forwardPE": 18.14594,
+   "forwardPE": 18.12793,
    "trailingPE": 22.922756,
    "trailingPegRatio": null,
    "priceToSalesTrailing12Months": 9.414437,
@@ -2456,7 +2455,7 @@
   "next_earnings": "2027-01-27"
  },
  "GOOGL": {
-  "fetched": "2026-12-17",
+  "fetched": "2026-12-18",
   "target_upside_pct": 39.8,
   "forward_pe": 18.168142,
   "analyst_count": 55,
@@ -2537,7 +2536,7 @@
   "next_earnings": "2027-02-03"
  },
  "AMZN": {
-  "fetched": "2026-12-17",
+  "fetched": "2026-12-18",
   "target_upside_pct": 26.1,
   "forward_pe": 23.732658,
   "analyst_count": 61,
@@ -2558,7 +2557,7 @@
    "profitMargins": 0.16900998,
    "returnOnEquity": 0.27416,
    "forwardPE": 23.732658,
-   "trailingPE": 20.972513,
+   "trailingPE": 20.638823,
    "trailingPegRatio": null,
    "priceToSalesTrailing12Months": 3.517756,
    "enterpriseToEbitda": 15.769,
@@ -2619,7 +2618,7 @@
   "next_earnings": "2027-02-04"
  },
  "META": {
-  "fetched": "2026-12-17",
+  "fetched": "2026-12-18",
   "target_upside_pct": 19.5,
   "forward_pe": 19.793026,
   "analyst_count": 59,
@@ -2701,9 +2700,9 @@
   "next_earnings": "2027-01-27"
  },
  "PLTR": {
-  "fetched": "2026-12-17",
+  "fetched": "2026-12-18",
   "target_upside_pct": 14.3,
-  "forward_pe": 75.911385,
+  "forward_pe": 76.54525,
   "analyst_count": 31,
   "eps_rev_up30": 17.0,
   "eps_rev_down30": 1.0,
@@ -2721,8 +2720,8 @@
    "operatingMargins": 0.45638,
    "profitMargins": 0.50343,
    "returnOnEquity": 0.40907001,
-   "forwardPE": 75.911385,
-   "trailingPE": 128.1579,
+   "forwardPE": 76.54525,
+   "trailingPE": 130.73825,
    "trailingPegRatio": null,
    "priceToSalesTrailing12Months": 64.40085,
    "enterpriseToEbitda": 128.341,
@@ -2783,7 +2782,7 @@
   "next_earnings": "2027-02-01"
  },
  "SNOW": {
-  "fetched": "2026-12-17",
+  "fetched": "2026-12-18",
   "target_upside_pct": 51.3,
   "forward_pe": 90.42403,
   "analyst_count": 46,
@@ -2807,7 +2806,7 @@
    "trailingPE": null,
    "trailingPegRatio": null,
    "priceToSalesTrailing12Months": 17.044298,
-   "enterpriseToEbitda": -108.145,
+   "enterpriseToEbitda": -109.744,
    "freeCashflow": 1683063936.0,
    "totalCash": 5392512000.0,
    "totalDebt": 6757348864.0,
@@ -2865,9 +2864,9 @@
   "next_earnings": "2027-02-24"
  },
  "NOW": {
-  "fetched": "2026-12-17",
+  "fetched": "2026-12-18",
   "target_upside_pct": 87.9,
-  "forward_pe": 16.469692,
+  "forward_pe": 16.534693,
   "analyst_count": 46,
   "eps_rev_up30": 0.0,
   "eps_rev_down30": 2.0,
@@ -2885,7 +2884,7 @@
    "operatingMargins": 0.12753999,
    "profitMargins": 0.09364,
    "returnOnEquity": 0.11846,
-   "forwardPE": 16.469692,
+   "forwardPE": 16.534693,
    "trailingPE": 56.935253,
    "trailingPegRatio": null,
    "priceToSalesTrailing12Months": 5.3230996,
@@ -2947,9 +2946,9 @@
   "next_earnings": "2027-01-27"
  },
  "CRM": {
-  "fetched": "2026-12-17",
+  "fetched": "2026-12-18",
   "target_upside_pct": 54.2,
-  "forward_pe": 9.888662,
+  "forward_pe": 9.890867,
   "analyst_count": 54,
   "eps_rev_up30": 1.0,
   "eps_rev_down30": 36.0,
@@ -2967,7 +2966,7 @@
    "operatingMargins": 0.21486,
    "profitMargins": 0.21209998,
    "returnOnEquity": 0.19033001,
-   "forwardPE": 9.888662,
+   "forwardPE": 9.890867,
    "trailingPE": 14.192513,
    "trailingPegRatio": null,
    "priceToSalesTrailing12Months": 2.7975688,
@@ -3029,7 +3028,7 @@
   "next_earnings": "2027-02-24"
  },
  "MDB": {
-  "fetched": "2026-12-17",
+  "fetched": "2026-12-18",
   "target_upside_pct": 50.8,
   "forward_pe": 33.00802,
   "analyst_count": 37,
@@ -3053,7 +3052,7 @@
    "trailingPE": 181.04698,
    "trailingPegRatio": null,
    "priceToSalesTrailing12Months": 7.396761,
-   "enterpriseToEbitda": 276.367,
+   "enterpriseToEbitda": 288.982,
    "freeCashflow": 629396224.0,
    "totalCash": 2384268032.0,
    "totalDebt": 50777000.0,
@@ -3111,9 +3110,9 @@
   "next_earnings": "2027-03-02"
  },
  "DDOG": {
-  "fetched": "2026-12-17",
+  "fetched": "2026-12-18",
   "target_upside_pct": 32.9,
-  "forward_pe": 62.99363,
+  "forward_pe": 63.222218,
   "analyst_count": 48,
   "eps_rev_up30": 36.0,
   "eps_rev_down30": 1.0,
@@ -3131,7 +3130,7 @@
    "operatingMargins": 0.02358,
    "profitMargins": 0.061240003,
    "returnOnEquity": 0.06426,
-   "forwardPE": 62.99363,
+   "forwardPE": 63.222218,
    "trailingPE": 279.48608,
    "trailingPegRatio": null,
    "priceToSalesTrailing12Months": 16.982191,
@@ -3193,7 +3192,7 @@
   "next_earnings": "2027-02-11"
  },
  "CRWD": {
-  "fetched": "2026-12-17",
+  "fetched": "2026-12-18",
   "target_upside_pct": 6.2,
   "forward_pe": 145.304,
   "analyst_count": 47,
@@ -3217,7 +3216,7 @@
    "trailingPE": 2009.1667,
    "trailingPegRatio": null,
    "priceToSalesTrailing12Months": 43.24856,
-   "enterpriseToEbitda": 1239.592,
+   "enterpriseToEbitda": 1271.661,
    "freeCashflow": 2082280704.0,
    "totalCash": 5366650880.0,
    "totalDebt": 823556992.0,
@@ -3275,7 +3274,7 @@
   "next_earnings": "2027-03-02"
  },
  "PANW": {
-  "fetched": "2026-12-17",
+  "fetched": "2026-12-18",
   "target_upside_pct": -8.0,
   "forward_pe": 94.7527,
   "analyst_count": 51,
@@ -3299,7 +3298,7 @@
    "trailingPE": 817.5263,
    "trailingPegRatio": null,
    "priceToSalesTrailing12Months": 30.72667,
-   "enterpriseToEbitda": 229.805,
+   "enterpriseToEbitda": 235.221,
    "freeCashflow": 4480000000.0,
    "totalCash": 3055000064.0,
    "totalDebt": 2712000000.0,
@@ -3357,7 +3356,7 @@
   "next_earnings": "2027-02-16"
  },
  "ZS": {
-  "fetched": "2026-12-17",
+  "fetched": "2026-12-18",
   "target_upside_pct": -3.7,
   "forward_pe": 47.272736,
   "analyst_count": 39,
@@ -3439,9 +3438,9 @@
   "next_earnings": "2027-02-25"
  },
  "NET": {
-  "fetched": "2026-12-17",
+  "fetched": "2026-12-18",
   "target_upside_pct": 2.5,
-  "forward_pe": 188.99146,
+  "forward_pe": 195.8471,
   "analyst_count": 32,
   "eps_rev_up30": 28.0,
   "eps_rev_down30": 0.0,
@@ -3459,7 +3458,7 @@
    "operatingMargins": -0.07888,
    "profitMargins": -0.087469995,
    "returnOnEquity": -0.17003,
-   "forwardPE": 188.99146,
+   "forwardPE": 195.8471,
    "trailingPE": null,
    "trailingPegRatio": null,
    "priceToSalesTrailing12Months": 48.004883,
@@ -3521,7 +3520,7 @@
   "next_earnings": "2027-02-09"
  },
  "TSLA": {
-  "fetched": "2026-12-17",
+  "fetched": "2026-12-18",
   "target_upside_pct": 8.2,
   "forward_pe": 173.68672,
   "analyst_count": 43,
@@ -3603,7 +3602,7 @@
   "next_earnings": "2027-01-27"
  },
  "ISRG": {
-  "fetched": "2026-12-17",
+  "fetched": "2026-12-18",
   "target_upside_pct": 19.1,
   "forward_pe": 32.901485,
   "analyst_count": 32,
@@ -3624,7 +3623,7 @@
    "profitMargins": 0.25542,
    "returnOnEquity": 0.17932,
    "forwardPE": 32.901485,
-   "trailingPE": 49.603382,
+   "trailingPE": 50.644444,
    "trailingPegRatio": null,
    "priceToSalesTrailing12Months": 12.281929,
    "enterpriseToEbitda": 30.696,
@@ -3685,7 +3684,7 @@
   "next_earnings": "2027-01-21"
  },
  "SYM": {
-  "fetched": "2026-12-17",
+  "fetched": "2026-12-18",
   "target_upside_pct": 70.5,
   "forward_pe": 30.14085,
   "analyst_count": 16,
@@ -3706,7 +3705,7 @@
    "profitMargins": 0.00983,
    "returnOnEquity": 0.15515,
    "forwardPE": 30.14085,
-   "trailingPE": 155.80954,
+   "trailingPE": 148.72728,
    "trailingPegRatio": null,
    "priceToSalesTrailing12Months": 7.072445,
    "enterpriseToEbitda": 16.573,
@@ -3767,9 +3766,9 @@
   "next_earnings": "2027-02-01"
  },
  "TER": {
-  "fetched": "2026-12-17",
+  "fetched": "2026-12-18",
   "target_upside_pct": 47.7,
-  "forward_pe": 21.199377,
+  "forward_pe": 20.986254,
   "analyst_count": 16,
   "eps_rev_up30": 10.0,
   "eps_rev_down30": 3.0,
@@ -3787,7 +3786,7 @@
    "operatingMargins": 0.32512,
    "profitMargins": 0.27457002,
    "returnOnEquity": 0.42723998,
-   "forwardPE": 21.199377,
+   "forwardPE": 20.986254,
    "trailingPE": 29.333334,
    "trailingPegRatio": null,
    "priceToSalesTrailing12Months": 7.9673786,
@@ -3849,9 +3848,9 @@
   "next_earnings": "2027-01-27"
  },
  "RPI.L": {
-  "fetched": "2026-12-17",
+  "fetched": "2026-12-18",
   "target_upside_pct": 46.3,
-  "forward_pe": 38.408276,
+  "forward_pe": 38.245728,
   "analyst_count": 5,
   "eps_rev_up30": null,
   "eps_rev_down30": null,
@@ -3865,7 +3864,7 @@
    "operatingMargins": 0.08884,
    "profitMargins": 0.07512,
    "returnOnEquity": 0.13481,
-   "forwardPE": 38.408276,
+   "forwardPE": 38.245728,
    "trailingPE": 43.076923,
    "trailingPegRatio": null,
    "priceToSalesTrailing12Months": 2.4407902,
@@ -3876,9 +3875,9 @@
    "debtToEquity": 3.18,
    "recommendationMean": null,
    "numberOfAnalystOpinions": 5.0,
-   "targetLowPrice": 614.359,
-   "targetMeanPrice": 819.05994,
-   "targetHighPrice": 1121.0854,
+   "targetLowPrice": 614.54767,
+   "targetMeanPrice": 819.3114,
+   "targetHighPrice": 1121.4297,
    "fiftyTwoWeekLow": 253.8,
    "fiftyTwoWeekHigh": 1082.0,
    "beta": 0.447,
@@ -3894,7 +3893,7 @@
   "v": 2
  },
  "IQE.L": {
-  "fetched": "2026-12-17",
+  "fetched": "2026-12-18",
   "target_upside_pct": 92.8,
   "forward_pe": 9450.001,
   "analyst_count": 3,
@@ -3939,7 +3938,7 @@
   "v": 2
  },
  "OXIG.L": {
-  "fetched": "2026-12-17",
+  "fetched": "2026-12-18",
   "target_upside_pct": 18.0,
   "forward_pe": 21.091436,
   "analyst_count": 7,
@@ -3985,9 +3984,9 @@
   "next_earnings": "2027-06-08"
  },
  "VLX.L": {
-  "fetched": "2026-12-17",
+  "fetched": "2026-12-18",
   "target_upside_pct": 40.9,
-  "forward_pe": 11.977601,
+  "forward_pe": 12.124542,
   "analyst_count": 8,
   "eps_rev_up30": null,
   "eps_rev_down30": null,
@@ -4001,7 +4000,7 @@
    "operatingMargins": 0.088190004,
    "profitMargins": 0.079,
    "returnOnEquity": 0.24048,
-   "forwardPE": 11.977601,
+   "forwardPE": 12.124542,
    "trailingPE": 12.372093,
    "trailingPegRatio": null,
    "priceToSalesTrailing12Months": 0.6971204,
@@ -4012,9 +4011,9 @@
    "debtToEquity": 53.527,
    "recommendationMean": 1.0,
    "numberOfAnalystOpinions": 8.0,
-   "targetLowPrice": 649.57965,
-   "targetMeanPrice": 749.41394,
-   "targetHighPrice": 827.5687,
+   "targetLowPrice": 649.8373,
+   "targetMeanPrice": 749.7112,
+   "targetHighPrice": 827.8969,
    "fiftyTwoWeekLow": 397.0,
    "fiftyTwoWeekHigh": 710.0,
    "beta": 1.191,
@@ -4030,9 +4029,9 @@
   "v": 2
  },
  "RR.L": {
-  "fetched": "2026-12-17",
+  "fetched": "2026-12-18",
   "target_upside_pct": 23.7,
-  "forward_pe": 27.627392,
+  "forward_pe": 27.824514,
   "analyst_count": 20,
   "eps_rev_up30": null,
   "eps_rev_down30": null,
@@ -4046,7 +4045,7 @@
    "operatingMargins": 0.20717,
    "profitMargins": 0.13114999,
    "returnOnEquity": 1.14485,
-   "forwardPE": 27.627392,
+   "forwardPE": 27.824514,
    "trailingPE": 39.32222,
    "trailingPegRatio": null,
    "priceToSalesTrailing12Months": 4.977595,
@@ -4076,7 +4075,7 @@
   "next_earnings": "2027-02-25"
  },
  "NG.L": {
-  "fetched": "2026-12-17",
+  "fetched": "2026-12-18",
   "target_upside_pct": 9.2,
   "forward_pe": 12.588209,
   "analyst_count": 16,
@@ -4122,7 +4121,7 @@
   "next_earnings": "2027-05-13"
  },
  "DPLM.L": {
-  "fetched": "2026-12-17",
+  "fetched": "2026-12-18",
   "target_upside_pct": 14.9,
   "forward_pe": 25.28288,
   "analyst_count": 18,
@@ -4168,7 +4167,7 @@
   "next_earnings": "2027-05-18"
  },
  "CCC.L": {
-  "fetched": "2026-12-17",
+  "fetched": "2026-12-18",
   "target_upside_pct": 29.8,
   "forward_pe": 15.290757,
   "analyst_count": 11,
@@ -4214,7 +4213,7 @@
   "next_earnings": "2027-03-11"
  },
  "SCT.L": {
-  "fetched": "2026-12-17",
+  "fetched": "2026-12-18",
   "target_upside_pct": 13.9,
   "forward_pe": 18.405666,
   "analyst_count": 13,
@@ -4260,9 +4259,9 @@
   "next_earnings": "2027-03-17"
  },
  "REL.L": {
-  "fetched": "2026-12-17",
+  "fetched": "2026-12-18",
   "target_upside_pct": 14.0,
-  "forward_pe": 20.448557,
+  "forward_pe": 20.429834,
   "analyst_count": 17,
   "eps_rev_up30": null,
   "eps_rev_down30": null,
@@ -4276,7 +4275,7 @@
    "operatingMargins": 0.31708,
    "profitMargins": 0.23271999,
    "returnOnEquity": 1.31864,
-   "forwardPE": 20.448557,
+   "forwardPE": 20.429834,
    "trailingPE": 25.704,
    "trailingPegRatio": null,
    "priceToSalesTrailing12Months": 5.726411,
@@ -4306,7 +4305,7 @@
   "next_earnings": "2027-02-11"
  },
  "LSEG.L": {
-  "fetched": "2026-12-17",
+  "fetched": "2026-12-18",
   "target_upside_pct": 14.7,
   "forward_pe": 19.009401,
   "analyst_count": 16,
@@ -4352,7 +4351,7 @@
   "next_earnings": "2027-02-25"
  },
  "EXPN.L": {
-  "fetched": "2026-12-17",
+  "fetched": "2026-12-18",
   "target_upside_pct": 23.5,
   "forward_pe": 18.252968,
   "analyst_count": 18,
@@ -4379,9 +4378,9 @@
    "debtToEquity": 117.796,
    "recommendationMean": 1.66667,
    "numberOfAnalystOpinions": 18.0,
-   "targetLowPrice": 2547.2327,
-   "targetMeanPrice": 3821.274,
-   "targetHighPrice": 4571.0117,
+   "targetLowPrice": 2548.243,
+   "targetMeanPrice": 3822.7896,
+   "targetHighPrice": 4572.8247,
    "fiftyTwoWeekLow": 2203.0,
    "fiftyTwoWeekHigh": 3510.0,
    "beta": 0.862,
@@ -4398,7 +4397,7 @@
   "next_earnings": "2027-05-19"
  },
  "SGE.L": {
-  "fetched": "2026-12-17",
+  "fetched": "2026-12-18",
   "target_upside_pct": 11.2,
   "forward_pe": 17.4054,
   "analyst_count": 19,
@@ -4444,7 +4443,7 @@
   "next_earnings": "2027-05-13"
  },
  "KNOS.L": {
-  "fetched": "2026-12-17",
+  "fetched": "2026-12-18",
   "target_upside_pct": 11.4,
   "forward_pe": 19.00971,
   "analyst_count": 11,
@@ -4490,7 +4489,7 @@
   "next_earnings": "2027-05-17"
  },
  "OCDO.L": {
-  "fetched": "2026-12-17",
+  "fetched": "2026-12-18",
   "target_upside_pct": -9.7,
   "forward_pe": -10.093343,
   "analyst_count": 13,
@@ -4538,7 +4537,7 @@
   "next_earnings": "2027-02-25"
  },
  "CBRS": {
-  "fetched": "2026-12-17",
+  "fetched": "2026-12-18",
   "target_upside_pct": 39.4,
   "forward_pe": 75.728386,
   "analyst_count": 14,
@@ -4620,7 +4619,7 @@
   "next_earnings": "2027-03-18"
  },
  "SKHY": {
-  "fetched": "2026-12-17",
+  "fetched": "2026-12-18",
   "target_upside_pct": 74.1,
   "forward_pe": 3.4406054,
   "analyst_count": 14,
@@ -4643,7 +4642,7 @@
    "trailingPE": 7.5716662,
    "trailingPegRatio": null,
    "priceToSalesTrailing12Months": 0.0035821947,
-   "enterpriseToEbitda": -0.439,
+   "enterpriseToEbitda": -0.438,
    "freeCashflow": null,
    "totalCash": 114464946913280.0,
    "totalDebt": 18127760916480.0,
@@ -4701,9 +4700,9 @@
   "next_earnings": "2027-01-27"
  },
  "SPCX": {
-  "fetched": "2026-12-17",
+  "fetched": "2026-12-18",
   "target_upside_pct": 65.6,
-  "forward_pe": 55.576828,
+  "forward_pe": 52.294785,
   "analyst_count": 39,
   "eps_rev_up30": 3.0,
   "eps_rev_down30": 0.0,
@@ -4721,7 +4720,7 @@
    "operatingMargins": 0.01794,
    "profitMargins": -0.08613,
    "returnOnEquity": null,
-   "forwardPE": 55.576828,
+   "forwardPE": 52.294785,
    "trailingPE": 635.0417,
    "trailingPegRatio": null,
    "priceToSalesTrailing12Months": 64.59726,
