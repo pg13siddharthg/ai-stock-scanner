@@ -115,6 +115,7 @@ footer{margin-top:30px;color:var(--muted);font-size:12.5px;line-height:1.6}
 .qread li{display:grid;grid-template-columns:22px 1fr;padding:2px 0}
 .fbar{display:flex;align-items:center;justify-content:space-between;gap:10px;background:var(--card);border:1px solid var(--blue);border-radius:10px;padding:8px 12px;margin-bottom:10px;font-size:14px}
 .fbar button{font:inherit;font-size:13px;border:1px solid var(--line);background:var(--soft);color:var(--ink);border-radius:8px;padding:5px 10px;cursor:pointer}
+.gloss p{font-size:13.5px;line-height:1.55;margin:0 0 10px}.gloss p:last-child{margin:0}
 .engine{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:10px}
 .ecard{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:14px}
 .ecard h4{margin:0 0 8px;font-size:12px;text-transform:uppercase;letter-spacing:.05em;color:var(--muted)}
@@ -171,6 +172,17 @@ svg.qbars{width:100%;height:120px;display:block}
     </select>
   </div>
   <div class="list" id="list"></div>
+
+  <h2>Indicators in plain English</h2>
+  <div class="ecard gloss">
+    <p><b>Moving averages (20, 50, 200-day).</b> The average price over the last 20, 50 or 200 trading days. Above them means the price is higher than it has typically been, so buyers are winning. The 200-day shows the long-term trend; the 50-day the medium term.</p>
+    <p><b>MACD (momentum).</b> Compares a short-term average with a longer one. When the short one pulls ahead, the move is speeding up. When it falls behind, the move is running out of steam.</p>
+    <p><b>RSI (heat), 0 to 100.</b> How hard the stock has been bought or sold over about three weeks. 50–70 is healthy. Above 70 is hot, and pullbacks become more likely. Below 30 is oversold, and bounces become more likely.</p>
+    <p><b>Volume.</b> How many shares change hands. A rise on heavy volume means big investors are buying, which makes the move more believable. A rise on thin volume is easier to reverse.</p>
+    <p><b>Relative strength.</b> Is it beating the market (QQQ for US, FTSE 250 for UK) over the past month? Leaders tend to keep leading for a while.</p>
+    <p><b>Exit level (ATR stop).</b> Based on how much the stock normally moves in a day. It sits two normal days' moves below the price, so everyday wobbles don't trigger it, but a real reversal does.</p>
+    <p><b>How to combine them.</b> No single indicator decides anything. The chart is most convincing when trend, momentum, volume and relative strength all point the same way and the stock isn't overheated. Then check the fundamentals: a good chart on a good business is the setup to look for. A good chart on a weak business is a short-term trade at best.</p>
+  </div>
 
   <footer>
     <b>How to read this.</b> Composite runs from −10 to +10: fundamentals (−3 to +3, weekly) scaled to ±4 plus technicals
@@ -431,12 +443,81 @@ function fundamentals(r){
     <div class="ft" style="margin-top:10px">Fundamentals last refreshed ${r.fund_fetched ? fmtDate(r.fund_fetched) : "—"} (weekly, and after each earnings report). Source: Yahoo Finance.</div>`;
 }
 
+const MEANING = {
+  "🟢 Buy setup": "Good business and a good chart, and they agree. This is the kind of setup the scanner looks for.",
+  "🟡 Watch": "Good business, but the chart isn't ready yet or it failed one of the checks. Keep an eye on it.",
+  "🟡 Wait for dip": "Good business, but the price is falling. Wait for it to steady before buying.",
+  "🟡 Tight-stop trade": "The chart looks good but the business case is only average. If you trade it, keep the stop close.",
+  "⚪ No action": "Nothing stands out either way.",
+  "🟠 Avoid": "The business case or the chart is weak. There are better opportunities elsewhere.",
+  "🔴 Exit / avoid": "Both the business and the chart are weak. If you hold it, this is a warning.",
+  "⚠️ Earnings risk": "Results are due within a week, and they can move the price sharply either way. Wait until after.",
+};
+
+function techRead(r){
+  const P = r.parts || {}, L = [];
+  const add = (icon, name, text) => L.push(`<li><span>${icon}</span><span><b>${name}:</b> ${text}</span></li>`);
+  // trend
+  if (r.sma200 == null) add(P.trend > 0 ? "🟢" : "🔴", "Trend", P.trend > 0 ? "New listing trading above its recent average price, so buyers are ahead so far." : "New listing trading below its recent average price, so sellers are ahead so far.");
+  else if (P.trend >= 1) add("🟢", "Trend", "Uptrend. The price is above its 50-day and 200-day averages, so buyers have been in control for months.");
+  else if (P.trend > 0) add("🟡", "Trend", "Recovering. Above its 50-day average but still below its 200-day: a bounce inside a longer slump.");
+  else if (P.trend > -1) add("🟡", "Trend", "Pulling back. It has dipped below its 50-day average, but the long-term uptrend is still intact.");
+  else add("🔴", "Trend", "Downtrend. Below both its 50-day and 200-day averages, so sellers are in control.");
+  // MACD
+  if (P.macd >= 1) add("🟢", "Momentum (MACD)", "Building. The recent rise is speeding up.");
+  else if (P.macd > 0) add("🟡", "Momentum (MACD)", "Positive but fading. Still rising, but more slowly.");
+  else if (P.macd > -1) add("🟡", "Momentum (MACD)", "Negative but easing. Still falling, but the selling is slowing.");
+  else add("🔴", "Momentum (MACD)", "Weakening. The recent fall is speeding up.");
+  // RSI
+  const rsi = r.rsi;
+  if (rsi >= 75) add("🔴", "Heat (RSI " + rsi + ")", "Overheated. It has been bought heavily, and short pullbacks often follow.");
+  else if (rsi >= 70) add("🟡", "Heat (RSI " + rsi + ")", "Hot. Strong buying, but getting close to overheated.");
+  else if (rsi >= 50) add("🟢", "Heat (RSI " + rsi + ")", "Healthy. More buying than selling, without being overdone.");
+  else if (rsi >= 40) add("🟡", "Heat (RSI " + rsi + ")", "Neutral to soft. Neither side has the upper hand.");
+  else if (rsi >= 30) add("🔴", "Heat (RSI " + rsi + ")", "Weak. Sellers have had the upper hand recently.");
+  else add("🟡", "Heat (RSI " + rsi + ")", "Oversold. It has been sold hard. Bounces are common from here, but not guaranteed.");
+  // volume
+  if (P.volume >= 1) add("🟢", "Volume", `Big buyers stepping in: it rose on ${r.rel_vol ? r.rel_vol.toFixed(1) + "×" : "heavier than"} usual volume.`);
+  else if (P.volume > 0) add("🟢", "Volume", "More shares changing hands on up days than down days lately, so buyers are accumulating.");
+  else if (P.volume > -1) add("🟡", "Volume", "More shares changing hands on down days lately, so some selling pressure.");
+  else add("🔴", "Volume", `Heavy selling: it fell on ${r.rel_vol ? r.rel_vol.toFixed(1) + "×" : "higher than"} usual volume.`);
+  // relative strength
+  const bench = r.market === "UK" ? "the FTSE 250" : "the Nasdaq-100 (QQQ)";
+  if (P.relative >= 0.7) add("🟢", "Vs the market", `Beating ${bench} over the past month.`);
+  else if (P.relative <= -0.7) add("🔴", "Vs the market", `Lagging ${bench} over the past month.`);
+  else add("🟡", "Vs the market", `Moving roughly in line with ${bench}.`);
+  // stretch
+  const ext = r.sma20 ? r.close / r.sma20 - 1 : null;
+  if (ext != null && ext > 0.10) add("🟡", "Stretch", `${(ext*100).toFixed(0)}% above its 20-day average. Buying now means chasing a move that's already happened.`);
+  else if (ext != null && ext < -0.05) add("🟡", "Stretch", `${(Math.abs(ext)*100).toFixed(0)}% below its 20-day average: a dip from its recent level.`);
+  // stop
+  add("🛑", "Exit level", `${px(r, r.stop)} (${r.stop_pct}%). That's two normal days' moves below today's price. If it falls there, the trade idea has failed.`);
+
+  // overall
+  const t = r.tech_score;
+  let chart = t >= 3 ? "The chart is strongly positive: trend, momentum and buyers mostly agree."
+    : t >= 2 ? "The chart leans positive."
+    : t > -2 ? "The chart is mixed: the indicators disagree, so it gives no clear direction."
+    : t > -3 ? "The chart leans negative."
+    : "The chart is strongly negative: trend, momentum and sellers mostly agree.";
+  if (t >= 2 && (rsi >= 70 || (ext != null && ext > 0.10))) chart += " But it has run up fast, and a better entry often comes after a pause.";
+  if (t <= -2 && rsi < 30) chart += " It is oversold, though, so a short bounce wouldn't be a surprise.";
+  const meaning = MEANING[r.signal] || "";
+  return `<div class="qread">
+    <div class="qh">The chart in plain English</div>
+    <div class="qhead">${esc(chart)}</div>
+    <ul>${L.join("")}</ul>
+    <div class="qsub" style="margin-top:10px">Putting it together (${esc(r.signal)}, fund ${sgn(r.fund_score)}, chart ${sgn(t)})</div>
+    <div class="etext" style="margin-top:2px">${esc(meaning)}${r.gate_note ? " " + esc(r.gate_note) + ": see the checklist below." : ""}</div>
+  </div>`;
+}
+
 function signalTab(r){
   const P = r.parts || {};
   const bt = r.bt_cases ? `${r.bt_win}% up after 5 days, avg ${sgn(r.bt_avg)}% (${r.bt_cases} past ${r.bt_bucket} days; any day: ${r.bt_base}%)` : "not enough history";
   const checks = (r.checks || []).map(c => `<li>${mark(c.ok)}<span>${esc(c.label)}</span><span class="d">${esc(c.detail)}</span></li>`).join("");
   return `
-    ${r.gate_note ? `<div class="note">${esc(r.gate_note)}</div>` : ""}
+    ${techRead(r)}
     <h4 style="margin:0 0 6px;font-size:12px;text-transform:uppercase;letter-spacing:.05em;color:var(--muted)">Top-pick checklist</h4>
     <ul class="checks">${checks}</ul>
     <div class="dgrid">
