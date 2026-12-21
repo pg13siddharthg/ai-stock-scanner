@@ -146,6 +146,7 @@ svg.hchart{width:100%;height:90px;display:block;margin-top:8px;border-radius:6px
 .pfh-top{display:flex;justify-content:space-between;align-items:center}
 .pfh-top .tk{font-weight:700;font-size:17px;cursor:pointer}
 .ft a{color:var(--blue)}
+.tvbox{height:420px;border-radius:8px;overflow:hidden;background:var(--card)}
 .chlist{list-style:none;margin:0 0 6px;padding:0;font-size:14px}
 .chlist li{display:grid;grid-template-columns:26px 1fr;padding:6px 0;border-bottom:1px solid var(--line);cursor:pointer}
 .chlist li:last-child{border-bottom:0}
@@ -196,6 +197,9 @@ svg.qbars{width:100%;height:120px;display:block}
 
   <h2>Best in each category</h2>
   <div class="best" id="best"></div>
+
+  <h2>🧪 Strategy lab</h2>
+  <div id="labsec"></div>
 
   <h2>🧠 Learning engine</h2>
   <div class="engine" id="engine"></div>
@@ -500,6 +504,32 @@ const MEANING = {
   "⚠️ Earnings risk": "Results are due within a week, and they can move the price sharply either way. Wait until after.",
 };
 
+
+// ---------- TradingView live chart (free widget, loaded only when you open the tab) ----------
+function tvSymbol(r){
+  if (r.ticker.endsWith(".L")) return "LSE:" + r.ticker.slice(0, -2).replace(".", "_");
+  return r.ticker.replace("-", ".");
+}
+function loadTV(box){
+  // TradingView's free Advanced Chart widget, embedded the way their docs describe
+  if (!box || box.dataset.done) return;
+  box.dataset.done = "1";
+  const dark = window.matchMedia && matchMedia("(prefers-color-scheme: dark)").matches;
+  box.innerHTML = `<div class="tradingview-widget-container" style="height:100%;width:100%">
+    <div class="tradingview-widget-container__widget" style="height:100%;width:100%"></div></div>`;
+  const sc = document.createElement("script");
+  sc.type = "text/javascript"; sc.async = true;
+  sc.src = "https://s3.tradingview.com/external-embedding/embed-widget-advanced-chart.js";
+  sc.innerHTML = JSON.stringify({
+    autosize: true, symbol: box.dataset.sym, interval: "D", range: "6M", timezone: "Europe/London",
+    theme: dark ? "dark" : "light", style: "1", locale: "en", withdateranges: true,
+    hide_side_toolbar: true, allow_symbol_change: false, save_image: false, calendar: false,
+    studies: ["RSI@tv-basicstudies"], support_host: "https://www.tradingview.com",
+  });
+  sc.onerror = () => { box.innerHTML = `<div class="ft" style="padding:10px">The chart couldn't load. Check your connection, or open it on TradingView using the link below.</div>`; delete box.dataset.done; };
+  box.querySelector(".tradingview-widget-container").appendChild(sc);
+}
+
 function techRead(r){
   const P = r.parts || {}, L = [];
   const add = (icon, name, text) => L.push(`<li><span>${icon}</span><span><b>${name}:</b> ${text}</span></li>`);
@@ -597,9 +627,11 @@ function item(r){
       <div class="sig">${pill(r.signal)}<span class="ft">Fund ${sgn(r.fund_score)} · Tech ${sgn(r.tech_score)} · #${r.rank_category} in category</span></div>
     </div>
     <div class="detail">
-      <div class="tabs"><button class="on" data-tab="sig">Signal &amp; rationale</button><button data-tab="fun">Fundamentals</button></div>
+      <div class="tabs"><button class="on" data-tab="sig">Signal &amp; rationale</button><button data-tab="fun">Fundamentals</button><button data-tab="tv">Live chart</button></div>
       <div class="tab" data-pane="sig">${signalTab(r)}</div>
       <div class="tab" data-pane="fun" hidden>${fundamentals(r)}</div>
+      <div class="tab" data-pane="tv" hidden><div class="tvbox" id="tv-${esc(r.ticker).replace(/[^A-Za-z0-9]/g, "_")}" data-sym="${esc(tvSymbol(r))}"></div>
+        <div class="ft">Chart by <a href="https://www.tradingview.com/symbols/${esc(tvSymbol(r).replace(":", "-"))}/" target="_blank" rel="noopener">TradingView</a>. US prices are live; London prices may be delayed. Pinch to zoom, drag to scroll.</div></div>
     </div>
   </div>`;
 }
@@ -669,8 +701,7 @@ function researchCards(){
       <p class="etext"><b>In use: ${esc(plan)}.</b> ${T.adopted_new ? "Adopted because it beat the previous plan on the unseen trades." : "Kept: no other combination beat it on the unseen trades."}</p>
       <table class="etable"><tr><th>Unseen trades</th><th>Trades</th><th>Won</th><th>Avg win</th><th>Avg loss</th><th>vs list</th></tr>
         ${st(T.candidate_test, "Best on older years")}${st(T.current_test, "Previous plan")}</table>
-      <div class="ft">"vs list" = each trade's return minus what holding the whole list returned over the same days.</div></div>` : ""}
-    ${labCard()}`;
+      <div class="ft">"vs list" = each trade's return minus what holding the whole list returned over the same days.</div></div>` : ""}`;
 }
 
 function engineSection(){
@@ -941,6 +972,7 @@ function list(openFirst){
     const d = b.closest(".detail");
     d.querySelectorAll(".tabs button").forEach(x => x.classList.toggle("on", x === b));
     d.querySelectorAll(".tab").forEach(t => t.hidden = t.dataset.pane !== b.dataset.tab);
+    if (b.dataset.tab === "tv") loadTV(d.querySelector(".tvbox"));
   });
   if (openFirst && rs.length === 1) $("list").querySelector(".item").classList.add("open");
 }
@@ -956,7 +988,13 @@ function controls(){
   });
 }
 
-header(); todayCard(); settingsCard(); changesSection(); picks(); chips(); best(); engineSection(); controls(); list(); loadLive(); portfolioSection();
+// each part renders on its own, so a problem in one never blanks the rest of the page
+const safe = (name, fn) => { try { fn(); } catch (e) { console.error(name, e); } };
+safe("header", header); safe("today", todayCard); safe("settings", settingsCard); safe("changes", changesSection);
+safe("picks", picks); safe("chips", chips); safe("best", best);
+safe("lab", () => { const h = labCard(); $("labsec").innerHTML = h || `<div class="nopick">The strategy lab fills in after the next monthly research run.</div>`; });
+safe("engine", engineSection); safe("controls", controls); safe("list", () => list());
+loadLive(); portfolioSection();
 if ("serviceWorker" in navigator && location.protocol === "https:") navigator.serviceWorker.register("sw.js");
 </script>
 </body>
