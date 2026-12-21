@@ -1,0 +1,45 @@
+name: Hourly watch
+
+on:
+  schedule:
+    # Every hour at :05 past, 08:05 to 21:05 UTC, Monday to Friday.
+    # Covers the London session (08:00-16:30 UK time) and the US session (14:30-21:00 UK time in winter).
+    - cron: "5 8-21 * * 1-5"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: scanner          # shared with the daily scan, so they never save at the same time
+  cancel-in-progress: false
+
+jobs:
+  watch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - run: pip install -r requirements.txt
+
+      - name: Check prices
+        env:
+          NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
+          HOLDINGS: ${{ secrets.HOLDINGS }}
+          DASHBOARD_URL: https://${{ github.repository_owner }}.github.io/${{ github.event.repository.name }}/
+        run: python -m scanner.watch
+
+      - name: Save live prices
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add docs/live.json data/watch_state.json 2>/dev/null || true
+          git diff --cached --quiet || git commit -m "Watch $(date -u +%H:%M)"
+          git pull --rebase -X theirs || true
+          git push
