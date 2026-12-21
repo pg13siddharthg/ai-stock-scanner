@@ -151,25 +151,25 @@ date,ticker,close,fund_score,tech_score,composite,signal,top_pick
 2026-12-21,VST,139.86,1.0,4.2,6.4,🟡 Watch,False
 2026-12-21,CRWD,255.14,1.5,3.4,6.1,🟡 Watch,False
 2026-12-21,ZS,284.45,1.0,3.9,6.0,🟡 Watch,False
-2026-12-21,CCC.L,5000.0,0.5,4.4,5.9,🟡 Tight-stop trade,False
-2026-12-21,DPLM.L,7485.0,0.5,4.4,5.9,🟡 Tight-stop trade,False
+2026-12-21,CCC.L,5002.71,0.5,4.4,5.9,🟡 Tight-stop trade,False
+2026-12-21,DPLM.L,7490.25,0.5,4.4,5.9,🟡 Tight-stop trade,False
 2026-12-21,ORCL,120.46,1.0,3.6,5.7,🟡 Watch,False
-2026-12-21,VLX.L,551.0,1.0,3.6,5.7,🟡 Watch,False
+2026-12-21,VLX.L,550.55,1.0,3.6,5.7,🟡 Watch,False
 2026-12-21,SMCI,26.06,2.5,1.8,5.5,🟡 Watch,False
-2026-12-21,EXPN.L,3165.0,0.5,3.9,5.3,🟡 Tight-stop trade,False
-2026-12-21,KNOS.L,1180.5,0.0,4.4,5.3,🟡 Tight-stop trade,False
+2026-12-21,EXPN.L,3170.0,0.5,3.9,5.3,🟡 Tight-stop trade,False
+2026-12-21,KNOS.L,1181.0,0.0,4.4,5.3,🟡 Tight-stop trade,False
 2026-12-21,DDOG,203.12,1.5,2.6,5.1,🟡 Watch,False
-2026-12-21,RPI.L,577.5,0.5,3.6,5.0,🟡 Tight-stop trade,False
-2026-12-21,RR.L,1461.0,0.5,3.6,5.0,🟡 Tight-stop trade,False
+2026-12-21,RPI.L,576.0,0.5,3.6,5.0,🟡 Tight-stop trade,False
+2026-12-21,RR.L,1462.4,0.5,3.6,5.0,🟡 Tight-stop trade,False
 2026-12-21,TSLA,393.33,1.0,3.0,4.9,🟡 Watch,False
-2026-12-21,LSEG.L,10625.0,0.0,3.9,4.7,🟡 Tight-stop trade,False
+2026-12-21,LSEG.L,10645.0,0.0,3.9,4.7,🟡 Tight-stop trade,False
 2026-12-21,META,712.46,-1.0,5.0,4.7,🟠 Avoid,False
 2026-12-21,MU,806.37,0.5,3.4,4.7,🟡 Tight-stop trade,False
-2026-12-21,REL.L,3252.0,0.0,3.7,4.4,🟡 Tight-stop trade,False
-2026-12-21,OXIG.L,2754.0,0.0,3.6,4.3,🟡 Tight-stop trade,False
-2026-12-21,SCT.L,2024.0,0.5,3.0,4.3,🟡 Tight-stop trade,False
+2026-12-21,REL.L,3259.0,0.0,3.7,4.4,🟡 Tight-stop trade,False
+2026-12-21,OXIG.L,2752.0,0.0,3.6,4.3,🟡 Tight-stop trade,False
+2026-12-21,SCT.L,2022.0,0.5,3.0,4.3,🟡 Tight-stop trade,False
 2026-12-21,MRVL,175.2,2.0,1.2,4.1,🟡 Watch,False
-2026-12-21,SGE.L,1162.5,0.0,3.3,4.0,🟡 Tight-stop trade,False
+2026-12-21,SGE.L,1164.5,0.0,3.3,4.0,🟡 Tight-stop trade,False
 2026-12-21,ASML,1434.43,2.0,0.7,3.5,🟡 Watch,False
 2026-12-21,NBIS,106.17,1.5,1.0,3.2,🟡 Watch,False
 2026-12-21,VRT,191.81,2.5,-0.9,2.3,🟡 Watch,False
@@ -178,10 +178,11 @@ date,ticker,close,fund_score,tech_score,composite,signal,top_pick
 2026-12-21,TER,245.48,2.0,-0.7,1.8,🟡 Watch,False
 2026-12-21,SKHY,132.26,-0.5,2.0,1.7,🟡 Tight-stop trade,False
 2026-12-21,ISRG,417.49,1.5,-0.3,1.6,🟡 Watch,False
-2026-12-21,IQE.L,30.33,1.0,-0.1,1.2,🟡 Watch,False
+2026-12-21,IQE.L,30.28,1.0,-0.1,1.2,🟡 Watch,False
 2026-12-21,AMAT,328.26,2.0,-1.3,1.1,🟡 Watch,False
 2026-12-21,ETN,335.34,2.0,-1.3,1.1,🟡 Watch,False
 2026-12-21,NVDA,141.22,2.5,-1.9,1.1,🟡 Watch,False
+2026-12-21,NG.L,1244.5,0.0,0.4,0.5,⚪ No action,False
 2026-12-21,MDB,270.38,2.0,-1.9,0.4,🟡 Watch,False
 2026-12-21,MSFT,452.15,1.0,-1.0,0.1,🟡 Watch,False
 2026-12-21,SNDK,92.32,1.5,-2.1,-0.5,🟡 Wait for dip,False
@@ -189,7 +190,6 @@ date,ticker,close,fund_score,tech_score,composite,signal,top_pick
 2026-12-21,CRDO,102.41,2.0,-3.1,-1.1,🟡 Wait for dip,False
 2026-12-21,TSM,355.06,1.5,-3.1,-1.7,🟡 Wait for dip,False
 2026-12-21,GOOGL,282.49,-1.0,-0.5,-1.9,🟠 Avoid,False
-2026-12-21,NG.L,1242.5,0.0,-2.0,-2.4,🟠 Avoid,False
 2026-12-21,LRCX,197.18,1.5,-3.8,-2.6,🟡 Wait for dip,False
 2026-12-21,OCDO.L,298.4,0.0,-2.3,-2.8,🟠 Avoid,False
 2026-12-21,CRM,157.66,1.0,-3.5,-2.9,🟡 Wait for dip,False

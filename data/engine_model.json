@@ -7,7 +7,7 @@
   "t_volume": 1.24,
   "t_relative": 1.45
  },
- "trained": "2026-12-18",
+ "trained": "2026-12-21",
  "history": [
   {
    "date": "2026-12-18",
@@ -22,107 +22,323 @@
     "t_volume": 1.24,
     "t_relative": 1.45
    }
+  },
+  {
+   "date": "2026-12-21",
+   "promoted": false,
+   "challenger_excess": 0.001,
+   "champion_excess": 0.005,
+   "wins": 3,
+   "weights": {
+    "t_trend": 1.6,
+    "t_macd": 0.36,
+    "t_momentum": 0.36,
+    "t_volume": 1.24,
+    "t_relative": 1.45
+   }
   }
  ],
  "last_check": {
-  "date": "2026-12-18",
-  "promoted": true,
+  "date": "2026-12-21",
+  "promoted": false,
   "candidate_weights": {
-   "t_trend": 1.6,
-   "t_macd": 0.36,
-   "t_momentum": 0.36,
-   "t_volume": 1.24,
-   "t_relative": 1.45
+   "t_trend": 1.63,
+   "t_macd": 0.46,
+   "t_momentum": 0.46,
+   "t_volume": 2.0,
+   "t_relative": 0.46
   },
   "folds": [
    {
-    "period": "2025-06-18 to 2025-12-10",
+    "period": "2023-12-29 to 2024-06-26",
     "challenger": {
-     "excess": 0.0196,
-     "raw": 0.0404,
-     "universe": 0.0209,
-     "hit_rate": 0.492,
+     "excess": -0.0025,
+     "raw": 0.0137,
+     "universe": 0.0162,
+     "hit_rate": 0.452,
+     "trades": 62,
+     "rounds": 13
+    },
+    "champion": {
+     "excess": 0.0073,
+     "raw": 0.0235,
+     "universe": 0.0162,
+     "hit_rate": 0.468,
+     "trades": 62,
+     "rounds": 13
+    },
+    "equal": {
+     "excess": -0.0023,
+     "raw": 0.0139,
+     "universe": 0.0162,
+     "hit_rate": 0.459,
+     "trades": 61,
+     "rounds": 13
+    }
+   },
+   {
+    "period": "2024-06-27 to 2024-12-19",
+    "challenger": {
+     "excess": -0.002,
+     "raw": 0.0055,
+     "universe": 0.0075,
+     "hit_rate": 0.422,
+     "trades": 64,
+     "rounds": 13
+    },
+    "champion": {
+     "excess": -0.0047,
+     "raw": 0.0028,
+     "universe": 0.0075,
+     "hit_rate": 0.406,
+     "trades": 64,
+     "rounds": 13
+    },
+    "equal": {
+     "excess": 0.0054,
+     "raw": 0.0128,
+     "universe": 0.0075,
+     "hit_rate": 0.438,
+     "trades": 64,
+     "rounds": 13
+    }
+   },
+   {
+    "period": "2024-12-20 to 2025-06-19",
+    "challenger": {
+     "excess": -0.0076,
+     "raw": 0.0094,
+     "universe": 0.017,
+     "hit_rate": 0.443,
+     "trades": 61,
+     "rounds": 13
+    },
+    "champion": {
+     "excess": -0.0065,
+     "raw": 0.0105,
+     "universe": 0.017,
+     "hit_rate": 0.453,
+     "trades": 64,
+     "rounds": 13
+    },
+    "equal": {
+     "excess": 0.0006,
+     "raw": 0.0176,
+     "universe": 0.017,
+     "hit_rate": 0.508,
+     "trades": 61,
+     "rounds": 13
+    }
+   },
+   {
+    "period": "2025-06-20 to 2025-12-12",
+    "challenger": {
+     "excess": 0.004,
+     "raw": 0.0288,
+     "universe": 0.0248,
+     "hit_rate": 0.359,
+     "trades": 64,
+     "rounds": 13
+    },
+    "champion": {
+     "excess": -0.0013,
+     "raw": 0.0235,
+     "universe": 0.0248,
+     "hit_rate": 0.375,
+     "trades": 64,
+     "rounds": 13
+    },
+    "equal": {
+     "excess": 0.0076,
+     "raw": 0.0324,
+     "universe": 0.0248,
+     "hit_rate": 0.375,
+     "trades": 64,
+     "rounds": 13
+    }
+   },
+   {
+    "period": "2025-12-15 to 2026-06-12",
+    "challenger": {
+     "excess": 0.028,
+     "raw": 0.0663,
+     "universe": 0.0383,
+     "hit_rate": 0.523,
      "trades": 65,
      "rounds": 13
     },
     "champion": {
-     "excess": 0.0045,
-     "raw": 0.0254,
-     "universe": 0.0209,
-     "hit_rate": 0.446,
+     "excess": 0.0489,
+     "raw": 0.0872,
+     "universe": 0.0383,
+     "hit_rate": 0.538,
      "trades": 65,
      "rounds": 13
     },
     "equal": {
-     "excess": 0.0045,
-     "raw": 0.0254,
-     "universe": 0.0209,
-     "hit_rate": 0.446,
+     "excess": 0.0447,
+     "raw": 0.083,
+     "universe": 0.0383,
+     "hit_rate": 0.554,
      "trades": 65,
      "rounds": 13
     }
    },
    {
-    "period": "2025-12-11 to 2026-06-10",
+    "period": "2026-06-15 to 2026-12-07",
     "challenger": {
-     "excess": 0.0393,
-     "raw": 0.0772,
-     "universe": 0.038,
-     "hit_rate": 0.492,
-     "trades": 65,
+     "excess": -0.0138,
+     "raw": -0.0265,
+     "universe": -0.0127,
+     "hit_rate": 0.469,
+     "trades": 64,
      "rounds": 13
     },
     "champion": {
-     "excess": 0.0124,
-     "raw": 0.0504,
-     "universe": 0.038,
+     "excess": -0.014,
+     "raw": -0.0266,
+     "universe": -0.0127,
      "hit_rate": 0.446,
      "trades": 65,
      "rounds": 13
     },
     "equal": {
-     "excess": 0.0124,
-     "raw": 0.0504,
-     "universe": 0.038,
-     "hit_rate": 0.446,
-     "trades": 65,
-     "rounds": 13
-    }
-   },
-   {
-    "period": "2026-06-11 to 2026-12-03",
-    "challenger": {
-     "excess": -0.0339,
-     "raw": -0.0403,
-     "universe": -0.0064,
-     "hit_rate": 0.354,
-     "trades": 65,
-     "rounds": 13
-    },
-    "champion": {
-     "excess": -0.0333,
-     "raw": -0.0397,
-     "universe": -0.0064,
-     "hit_rate": 0.354,
-     "trades": 65,
-     "rounds": 13
-    },
-    "equal": {
-     "excess": -0.0333,
-     "raw": -0.0397,
-     "universe": -0.0064,
-     "hit_rate": 0.354,
-     "trades": 65,
+     "excess": -0.0219,
+     "raw": -0.0346,
+     "universe": -0.0127,
+     "hit_rate": 0.429,
+     "trades": 63,
      "rounds": 13
     }
    }
   ],
-  "challenger_excess": 0.0083,
-  "champion_excess": -0.0055,
-  "wins": 2,
-  "rows_learned_from": 57135,
+  "challenger_excess": 0.001,
+  "champion_excess": 0.005,
+  "wins": 3,
+  "rows_learned_from": 131878,
   "stocks": 65,
-  "period": "2023-02-07 to 2026-12-03"
+  "period": "2017-02-07 to 2026-12-07"
  },
- "promoted_on": "2026-12-18"
+ "promoted_on": "2026-12-18",
+ "audit": {
+  "period": "2017-02-07 to 2026-12-01",
+  "rounds": 506,
+  "base_edge": 0.0003,
+  "base_invested": 0.992,
+  "rules": {
+   "strong_chart": {
+    "label": "Technicals clearly bullish (tech score +3 or more)",
+    "verdict": "no clear effect",
+    "effect": 0.0005,
+    "years_better": 6,
+    "years": 10,
+    "with_rule": 0.0008,
+    "invested": 0.99
+   },
+   "not_overbought": {
+    "label": "Not overbought (RSI under 75)",
+    "verdict": "no clear effect",
+    "effect": -0.0011,
+    "years_better": 2,
+    "years": 10,
+    "with_rule": -0.0008,
+    "invested": 0.992
+   },
+   "not_stretched": {
+    "label": "Not stretched (within 10% of its 20-day average)",
+    "verdict": "no clear effect",
+    "effect": -0.0011,
+    "years_better": 4,
+    "years": 10,
+    "with_rule": -0.0008,
+    "invested": 0.99
+   },
+   "category_cap": {
+    "label": "No more than 2 top picks from one category",
+    "verdict": "no clear effect",
+    "effect": 0.0002,
+    "years_better": 7,
+    "years": 10,
+    "with_rule": 0.0005,
+    "invested": 0.992
+   },
+   "market_mood": {
+    "label": "Fewer picks when the market mood is neutral or risk-off",
+    "verdict": "no clear effect",
+    "effect": 0.0011,
+    "years_better": 7,
+    "years": 10,
+    "with_rule": 0.0014,
+    "invested": 0.868
+   },
+   "health_pause": {
+    "label": "Pause picks when chart signals have been failing lately",
+    "verdict": "no clear effect",
+    "effect": -0.0002,
+    "years_better": 6,
+    "years": 10,
+    "with_rule": 0.0001,
+    "invested": 0.696
+   }
+  },
+  "untested": {
+   "fundamentals": "Fundamentals clearly positive: free data has no history of analyst estimates (being collected weekly now)",
+   "coverage": "Enough analyst coverage: same reason",
+   "earnings": "No earnings in the next 7 days: free data has no history of past earnings dates",
+   "past_setups": "Past setups like this worked for this stock: per-stock check, not yet replayed"
+  }
+ },
+ "plan_test": {
+  "plan": {
+   "stop_mult": 2.0,
+   "target_r": 2.0,
+   "time_limit": 15
+  },
+  "adopted_new": false,
+  "candidate": {
+   "stop_mult": 1.5,
+   "target_r": 1.5,
+   "time_limit": 10
+  },
+  "candidate_test": {
+   "trades": 1389,
+   "win_rate": 0.464,
+   "avg_win": 0.0902,
+   "avg_loss": -0.0671,
+   "expectancy": 0.0058,
+   "vs_list": -0.0023,
+   "beat_list": 0.444
+  },
+  "current_test": {
+   "trades": 1381,
+   "win_rate": 0.468,
+   "avg_win": 0.1308,
+   "avg_loss": -0.0851,
+   "expectancy": 0.0159,
+   "vs_list": 0.0007,
+   "beat_list": 0.415
+  },
+  "chosen_all": {
+   "trades": 6668,
+   "win_rate": 0.49,
+   "avg_win": 0.0887,
+   "avg_loss": -0.065,
+   "expectancy": 0.0104,
+   "vs_list": -0.0033,
+   "beat_list": 0.412
+  },
+  "chosen_test": {
+   "trades": 1381,
+   "win_rate": 0.468,
+   "avg_win": 0.1308,
+   "avg_loss": -0.0851,
+   "expectancy": 0.0159,
+   "vs_list": 0.0007,
+   "beat_list": 0.415
+  },
+  "test_from": "2025-01-07",
+  "entries": 6705,
+  "grid_size": 36
+ },
+ "research_date": "2026-12-21"
 }
