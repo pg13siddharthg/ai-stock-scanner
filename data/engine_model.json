@@ -221,64 +221,64 @@
  },
  "promoted_on": "2026-12-18",
  "audit": {
-  "period": "2017-02-07 to 2026-12-01",
+  "period": "2017-02-09 to 2026-12-03",
   "rounds": 506,
-  "base_edge": 0.0003,
-  "base_invested": 0.992,
+  "base_edge": -0.0014,
+  "base_invested": 1.0,
   "rules": {
    "strong_chart": {
     "label": "Technicals clearly bullish (tech score +3 or more)",
     "verdict": "no clear effect",
-    "effect": 0.0005,
-    "years_better": 6,
+    "effect": -0.0005,
+    "years_better": 3,
     "years": 10,
-    "with_rule": 0.0008,
-    "invested": 0.99
+    "with_rule": -0.0019,
+    "invested": 0.998
    },
    "not_overbought": {
     "label": "Not overbought (RSI under 75)",
     "verdict": "no clear effect",
-    "effect": -0.0011,
-    "years_better": 2,
+    "effect": 0.0003,
+    "years_better": 6,
     "years": 10,
-    "with_rule": -0.0008,
-    "invested": 0.992
+    "with_rule": -0.0011,
+    "invested": 1.0
    },
    "not_stretched": {
     "label": "Not stretched (within 10% of its 20-day average)",
     "verdict": "no clear effect",
-    "effect": -0.0011,
-    "years_better": 4,
+    "effect": -0.0006,
+    "years_better": 3,
     "years": 10,
-    "with_rule": -0.0008,
-    "invested": 0.99
+    "with_rule": -0.0019,
+    "invested": 0.996
    },
    "category_cap": {
     "label": "No more than 2 top picks from one category",
     "verdict": "no clear effect",
-    "effect": 0.0002,
-    "years_better": 7,
+    "effect": 0.0005,
+    "years_better": 6,
     "years": 10,
-    "with_rule": 0.0005,
-    "invested": 0.992
+    "with_rule": -0.0008,
+    "invested": 1.0
    },
    "market_mood": {
     "label": "Fewer picks when the market mood is neutral or risk-off",
-    "verdict": "no clear effect",
-    "effect": 0.0011,
+    "verdict": "helps",
+    "effect": 0.0025,
     "years_better": 7,
     "years": 10,
-    "with_rule": 0.0014,
-    "invested": 0.868
+    "with_rule": 0.0012,
+    "invested": 0.87
    },
    "health_pause": {
     "label": "Pause picks when chart signals have been failing lately",
     "verdict": "no clear effect",
-    "effect": -0.0002,
-    "years_better": 6,
+    "effect": 0.0006,
+    "years_better": 5,
     "years": 10,
-    "with_rule": 0.0001,
-    "invested": 0.696
+    "with_rule": -0.0008,
+    "invested": 0.702
    }
   },
   "untested": {
@@ -290,55 +290,265 @@
  },
  "plan_test": {
   "plan": {
-   "stop_mult": 2.0,
-   "target_r": 2.0,
-   "time_limit": 15
+   "stop_mult": 1.5,
+   "target_r": null,
+   "time_limit": 10,
+   "trailing": false
   },
-  "adopted_new": false,
+  "adopted_new": true,
   "candidate": {
    "stop_mult": 1.5,
-   "target_r": 1.5,
-   "time_limit": 10
+   "target_r": null,
+   "time_limit": 10,
+   "trailing": false
   },
   "candidate_test": {
    "trades": 1389,
-   "win_rate": 0.464,
-   "avg_win": 0.0902,
-   "avg_loss": -0.0671,
-   "expectancy": 0.0058,
-   "vs_list": -0.0023,
-   "beat_list": 0.444
+   "win_rate": 0.428,
+   "avg_win": 0.1176,
+   "avg_loss": -0.0669,
+   "expectancy": 0.0122,
+   "vs_list": 0.0018,
+   "beat_list": 0.392
   },
   "current_test": {
-   "trades": 1381,
+   "trades": 1382,
    "win_rate": 0.468,
-   "avg_win": 0.1308,
+   "avg_win": 0.1309,
    "avg_loss": -0.0851,
-   "expectancy": 0.0159,
-   "vs_list": 0.0007,
+   "expectancy": 0.016,
+   "vs_list": 0.0008,
    "beat_list": 0.415
   },
   "chosen_all": {
-   "trades": 6668,
-   "win_rate": 0.49,
-   "avg_win": 0.0887,
-   "avg_loss": -0.065,
-   "expectancy": 0.0104,
-   "vs_list": -0.0033,
-   "beat_list": 0.412
+   "trades": 6671,
+   "win_rate": 0.458,
+   "avg_win": 0.0774,
+   "avg_loss": -0.0502,
+   "expectancy": 0.0082,
+   "vs_list": -0.0014,
+   "beat_list": 0.397
   },
   "chosen_test": {
-   "trades": 1381,
-   "win_rate": 0.468,
-   "avg_win": 0.1308,
-   "avg_loss": -0.0851,
-   "expectancy": 0.0159,
-   "vs_list": 0.0007,
-   "beat_list": 0.415
+   "trades": 1389,
+   "win_rate": 0.428,
+   "avg_win": 0.1176,
+   "avg_loss": -0.0669,
+   "expectancy": 0.0122,
+   "vs_list": 0.0018,
+   "beat_list": 0.392
   },
   "test_from": "2025-01-07",
-  "entries": 6705,
-  "grid_size": 36
+  "entries": 6698,
+  "grid_size": 96
  },
- "research_date": "2026-12-21"
+ "research_date": "2026-12-21",
+ "lab": {
+  "momentum": {
+   "rows": [
+    {
+     "key": "m12_1",
+     "label": "12-month momentum (skip last month)",
+     "hold_days": 21,
+     "periods": 110,
+     "annual_vs_list": 0.1821,
+     "beat_share": 0.555,
+     "years_better": 7,
+     "years": 10,
+     "recent_annual": 0.3941,
+     "top_minus_bottom_annual": 0.0995,
+     "t_stat": 1.9,
+     "verdict": "promising, not proven",
+     "from": "2017-12-14"
+    },
+    {
+     "key": "m12_1",
+     "label": "12-month momentum (skip last month)",
+     "hold_days": 63,
+     "periods": 36,
+     "annual_vs_list": 0.2897,
+     "beat_share": 0.611,
+     "years_better": 8,
+     "years": 10,
+     "recent_annual": 0.554,
+     "top_minus_bottom_annual": 0.1005,
+     "t_stat": 2.77,
+     "verdict": "edge",
+     "from": "2017-12-14"
+    },
+    {
+     "key": "m6_1",
+     "label": "6-month momentum (skip last month)",
+     "hold_days": 21,
+     "periods": 110,
+     "annual_vs_list": 0.2661,
+     "beat_share": 0.527,
+     "years_better": 7,
+     "years": 10,
+     "recent_annual": 0.4477,
+     "top_minus_bottom_annual": 0.2641,
+     "t_stat": 2.64,
+     "verdict": "edge",
+     "from": "2017-12-14"
+    },
+    {
+     "key": "m6_1",
+     "label": "6-month momentum (skip last month)",
+     "hold_days": 63,
+     "periods": 36,
+     "annual_vs_list": 0.3786,
+     "beat_share": 0.611,
+     "years_better": 9,
+     "years": 10,
+     "recent_annual": 0.7463,
+     "top_minus_bottom_annual": 0.2952,
+     "t_stat": 3.1,
+     "verdict": "edge",
+     "from": "2017-12-14"
+    },
+    {
+     "key": "m3",
+     "label": "3-month momentum",
+     "hold_days": 21,
+     "periods": 110,
+     "annual_vs_list": 0.2069,
+     "beat_share": 0.545,
+     "years_better": 6,
+     "years": 10,
+     "recent_annual": 0.6808,
+     "top_minus_bottom_annual": 0.081,
+     "t_stat": 1.85,
+     "verdict": "promising, not proven",
+     "from": "2017-12-14"
+    },
+    {
+     "key": "m3",
+     "label": "3-month momentum",
+     "hold_days": 63,
+     "periods": 36,
+     "annual_vs_list": 0.2304,
+     "beat_share": 0.5,
+     "years_better": 7,
+     "years": 10,
+     "recent_annual": 0.527,
+     "top_minus_bottom_annual": 0.1845,
+     "t_stat": 1.52,
+     "verdict": "promising, not proven",
+     "from": "2017-12-14"
+    },
+    {
+     "key": "tech",
+     "label": "Today's chart score (for comparison)",
+     "hold_days": 21,
+     "periods": 110,
+     "annual_vs_list": 0.0743,
+     "beat_share": 0.509,
+     "years_better": 6,
+     "years": 10,
+     "recent_annual": 0.2866,
+     "top_minus_bottom_annual": 0.1898,
+     "t_stat": 1.13,
+     "verdict": "promising, not proven",
+     "from": "2017-12-14"
+    },
+    {
+     "key": "tech",
+     "label": "Today's chart score (for comparison)",
+     "hold_days": 63,
+     "periods": 36,
+     "annual_vs_list": 0.0775,
+     "beat_share": 0.5,
+     "years_better": 5,
+     "years": 10,
+     "recent_annual": 0.097,
+     "top_minus_bottom_annual": 0.0448,
+     "t_stat": 0.9,
+     "verdict": "no edge",
+     "from": "2017-12-14"
+    }
+   ]
+  },
+  "mood_timing": {
+   "from": "2017-10-09",
+   "to": "2026-12-21",
+   "rows": [
+    {
+     "key": "always",
+     "label": "Always hold the whole list",
+     "invested": 1.0,
+     "annual": 0.3605,
+     "volatility": 0.2717,
+     "worst_fall": -0.3558,
+     "worst_year": -0.2765,
+     "worst_year_label": 2022,
+     "return_per_risk": 1.33,
+     "recent": {
+      "annual": 0.4889,
+      "volatility": 0.3112,
+      "worst_fall": -0.3027,
+      "worst_year": -0.0,
+      "worst_year_label": 2023,
+      "return_per_risk": 1.57
+     }
+    },
+    {
+     "key": "skip_risk_off",
+     "label": "Hold, but go to cash when risk-off",
+     "invested": 0.86,
+     "annual": 0.2929,
+     "volatility": 0.2153,
+     "worst_fall": -0.2818,
+     "worst_year": -0.2037,
+     "worst_year_label": 2022,
+     "return_per_risk": 1.36,
+     "recent": {
+      "annual": 0.3642,
+      "volatility": 0.2635,
+      "worst_fall": -0.2818,
+      "worst_year": -0.0,
+      "worst_year_label": 2023,
+      "return_per_risk": 1.38
+     }
+    },
+    {
+     "key": "scale",
+     "label": "Full when risk-on, half when neutral, cash when risk-off",
+     "invested": 0.791,
+     "annual": 0.2739,
+     "volatility": 0.1906,
+     "worst_fall": -0.2383,
+     "worst_year": -0.1496,
+     "worst_year_label": 2022,
+     "return_per_risk": 1.44,
+     "recent": {
+      "annual": 0.3585,
+      "volatility": 0.2413,
+      "worst_fall": -0.2383,
+      "worst_year": -0.0,
+      "worst_year_label": 2023,
+      "return_per_risk": 1.49
+     }
+    },
+    {
+     "key": "qqq200",
+     "label": "Hold only when the Nasdaq-100 is above its 200-day average",
+     "invested": 0.812,
+     "annual": 0.2618,
+     "volatility": 0.2066,
+     "worst_fall": -0.2814,
+     "worst_year": -0.175,
+     "worst_year_label": 2022,
+     "return_per_risk": 1.27,
+     "recent": {
+      "annual": 0.3199,
+      "volatility": 0.2594,
+      "worst_fall": -0.2814,
+      "worst_year": -0.0,
+      "worst_year_label": 2023,
+      "return_per_risk": 1.23
+     }
+    }
+   ]
+  }
+ }
 }

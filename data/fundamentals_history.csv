@@ -1,0 +1,2 @@
+date,ticker,eps_rev_up30,eps_rev_down30,eps_trend_change_pct,last_surprise_pct,upgrades30,downgrades30,target_upside_pct,insider_net_pct_6m,forwardPE,revenueGrowth,earningsGrowth,operatingMargins,recommendationMean,targetMeanPrice,eps_growth_next_year,rev_growth_next_year
+2026-12-21,ONDS,0.0,1.0,-675.0,-6.9,0,0,221.9,0.7,-33.419353,15.586,,-1.07219,1.3,16.675,0.4464,0.9763
