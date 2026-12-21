@@ -21,7 +21,8 @@ How it learns
    So the engine can get better, but it can't quietly get worse.
 
 It retrains about once a month. Every version and its test results are kept in
-data/engine_model.json, so you can see what changed and why.
+data/engine_model.json, so you can see what changed and why. With ~10 years of history it
+tests on six unseen 6-month periods and needs to win at least 4 of them.
 
 What it can't learn (yet)
 -------------------------
@@ -45,7 +46,7 @@ HORIZON = 10            # trading days ahead
 RETRAIN_EVERY_DAYS = 28
 TOP_N = 5
 MIN_SCORE = 2.0         # only "bullish" scores count as picks in the replay
-FOLDS = 3
+FOLDS = 6               # six unseen 6-month periods (needs ~4+ years of history before them)
 FOLD_DAYS = 126         # ~6 months of trading days per unseen test period
 W_MIN, W_MAX = 0.25, 2.0
 PROMOTE_MARGIN = 0.0005  # +0.05% per 10 days: ignore ties and rounding
@@ -140,6 +141,11 @@ def walk_forward(panel: pd.DataFrame, champion: dict) -> dict:
 
 
 # ---------- model file ----------
+
+def save(model: dict) -> None:
+    MODEL_PATH.parent.mkdir(exist_ok=True)
+    MODEL_PATH.write_text(json.dumps(model, indent=1, default=lambda o: o.item() if hasattr(o, "item") else str(o)))
+
 
 def load() -> dict:
     if MODEL_PATH.exists():

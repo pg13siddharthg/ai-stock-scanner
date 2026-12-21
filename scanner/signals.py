@@ -34,11 +34,16 @@ def decide(fund: float, tech: float, next_earnings: date | None, today: date) ->
 MAX_TOP_PICKS = 5
 
 
-def quality_checks(r: dict) -> list[dict]:
+OFF = "switched off: the rule audit found it hurts results"
+
+
+def quality_checks(r: dict, rules: dict | None = None) -> list[dict]:
     """The checklist a buy setup has to pass to become a top pick.
 
-    ok is True (pass), False (fail) or None (not enough data to tell, which doesn't block).
+    ok is True (pass), False (fail) or None (not enough data, or switched off by the audit:
+    neither blocks a pick).
     """
+    rules = rules or {}
     ext = r["close"] / r["sma20"] - 1 if r.get("sma20") else None
     has_edge = None
     if r.get("bt_cases", 0) >= 30 and r.get("bt_win") is not None:
@@ -48,12 +53,14 @@ def quality_checks(r: dict) -> list[dict]:
         {"label": "Fundamentals clearly positive (fund score +1.5 or more)",
          "ok": r["fund_score"] >= 1.5, "detail": f"{r['fund_score']:+}"},
         {"label": "Technicals clearly bullish (tech score +3 or more)",
-         "ok": r["tech_score"] >= 3, "detail": f"{r['tech_score']:+}"},
+         "ok": (r["tech_score"] >= 3) if rules.get("strong_chart", True) else None,
+         "detail": f"{r['tech_score']:+}" if rules.get("strong_chart", True) else OFF},
         {"label": "Not overbought (RSI under 75)",
-         "ok": r["rsi"] < 75, "detail": f"RSI {r['rsi']:.0f}"},
+         "ok": (r["rsi"] < 75) if rules.get("not_overbought", True) else None,
+         "detail": f"RSI {r['rsi']:.0f}" if rules.get("not_overbought", True) else OFF},
         {"label": "Not stretched (within 10% of its 20-day average)",
-         "ok": None if ext is None else ext <= 0.10,
-         "detail": "" if ext is None else f"{ext * 100:+.1f}% vs 20DMA"},
+         "ok": (None if ext is None else ext <= 0.10) if rules.get("not_stretched", True) else None,
+         "detail": ("" if ext is None else f"{ext * 100:+.1f}% vs 20DMA") if rules.get("not_stretched", True) else OFF},
         {"label": "Past setups like this did no worse than an average day",
          "ok": has_edge,
          "detail": (f"{r['bt_win']:.0f}% up after 5 days vs {r['bt_base']:.0f}% on any day"
@@ -70,10 +77,13 @@ def quality_checks(r: dict) -> list[dict]:
 MAX_PER_CATEGORY = 2  # stops five picks being one bet (e.g. five chip stocks)
 
 
-def apply_quality_gate(df: pd.DataFrame, max_picks: int = MAX_TOP_PICKS) -> pd.DataFrame:
+def apply_quality_gate(df: pd.DataFrame, max_picks: int = MAX_TOP_PICKS, rules: dict | None = None,
+                       pause_reason: str = "") -> pd.DataFrame:
     """A buy setup that fails any check drops to Watch. The best few that pass are top picks."""
+    rules = rules or {}
+    cat_cap = MAX_PER_CATEGORY if rules.get("category_cap", True) else 99
     df = df.copy()
-    df["checks"] = [quality_checks(r) for r in df.to_dict("records")]
+    df["checks"] = [quality_checks(r, rules) for r in df.to_dict("records")]
     passed = df["checks"].map(lambda cs: all(c["ok"] is not False for c in cs))
     failed_buy = (df["signal"] == BUY) & ~passed
     df.loc[failed_buy, "signal"] = WATCH
@@ -84,14 +94,14 @@ def apply_quality_gate(df: pd.DataFrame, max_picks: int = MAX_TOP_PICKS) -> pd.D
     for i, r in df[df["signal"] == BUY].sort_values("composite", ascending=False).iterrows():
         if len(chosen) >= max_picks:
             break
-        if per_cat.get(r["category"], 0) >= MAX_PER_CATEGORY:
-            df.at[i, "gate_note"] = f"Passed every check, but its category already has {MAX_PER_CATEGORY} top picks"
+        if per_cat.get(r["category"], 0) >= cat_cap:
+            df.at[i, "gate_note"] = f"Passed every check, but its category already has {cat_cap} top picks"
             continue
         per_cat[r["category"]] = per_cat.get(r["category"], 0) + 1
         chosen.append(i)
     df.loc[chosen, "top_pick"] = True
     if max_picks == 0:
-        df.loc[df["signal"] == BUY, "gate_note"] = "Passed every check, but top picks are paused while the market is risk-off"
+        df.loc[df["signal"] == BUY, "gate_note"] = f"Passed every check, but top picks are paused: {pause_reason or 'the market is risk-off'}"
     return df
 
 

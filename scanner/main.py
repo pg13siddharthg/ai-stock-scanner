@@ -20,7 +20,7 @@ import pandas as pd
 
 import json
 
-from . import backtest, changes, engine, fundamental, market, report, scorecard, signals, technical
+from . import backtest, changes, engine, fundamental, market, report, research, scorecard, signals, technical
 from .data import BENCHMARKS, parse_date
 
 logging.basicConfig(level=logging.INFO, format="%(levelname)s %(message)s")
@@ -73,15 +73,36 @@ def run(args) -> pd.DataFrame:
 
     # 2. the learning engine: retrain about monthly, then score with its current weights
     model = engine.load()
-    if engine.due(model, force=args.retrain) and not args.demo:
-        model = engine.retrain(hists, model)
-    elif args.demo and args.retrain:
+    before = model.get("trained")
+    first_10y = not model.get("audit")  # first run with 10 years of history: retrain on all of it
+    if (engine.due(model, force=args.retrain or first_10y) and not args.demo) or (args.demo and args.retrain):
         model = engine.retrain(hists, model)
     weights = model["weights"]
     for h in hists.values():
         h["tech_score"] = technical.combine(h, weights)
 
+    # 3. test the scanner's own rules (monthly, alongside the engine) and check signal health (daily)
+    cats = dict(zip(universe["ticker"], universe["category"]))
+    frame = research.build_frame(hists, weights, cats)
+    health = research.health(frame)
+    if model.get("trained") != before or not model.get("audit") or args.demo:
+        log.info("Testing the rules and the trade plan on history...")
+        model["audit"] = research.audit(frame, indexes, research.breadth_series(hists))
+        model["plan_test"] = research.plan_test(hists, frame, (model.get("plan_test") or {}).get("plan"))
+        model["research_date"] = today.isoformat()
+        if not args.demo:
+            engine.save(model)
+    rules = {k: v["verdict"] != "hurts" for k, v in (model.get("audit") or {}).get("rules", {}).items()}
+    plan = (model.get("plan_test") or {}).get("plan") or dict(research.DEFAULT_PLAN)
+    log.info("Signal health: %s; rules off: %s; plan %s", health["state"],
+             [k for k, on in rules.items() if not on] or "none", plan)
+
     mood = market.read(indexes, hists)
+    caps = {"mood": mood["max_picks"] if rules.get("market_mood", True) else 5,
+            "health": health.get("cap", 5) if rules.get("health_pause", True) else 5}
+    max_picks = min(caps.values())
+    pause_reason = ("chart signals have been failing lately" if caps["health"] == 0
+                    else "the market is risk-off" if caps["mood"] == 0 else "")
     fx = indexes.get("GBPUSD=X")
     fx_gbpusd = round(float(fx.dropna().iloc[-1]), 4) if fx is not None and len(fx.dropna()) else 1.27
     log.info("Market mood: %s (%+d)", mood["state"], mood["score"])
@@ -102,7 +123,7 @@ def run(args) -> pd.DataFrame:
         tech_score = float(last["tech_score"])
         bt = backtest.setup_stats(hist)
         close, prev = float(last["Close"]), float(hist["Close"].iloc[-2])
-        stop = close - 2 * float(last["atr"])
+        stop = close - plan["stop_mult"] * float(last["atr"])
         rows.append({
             "ticker": t, "company": u["company"], "category": u["category"],
             "market": u["market"], "ai_exposure": u.get("ai_exposure", ""),
@@ -135,7 +156,7 @@ def run(args) -> pd.DataFrame:
             "last_bar": hist.index[-1].date().isoformat(),
         })
 
-    df = signals.add_ranks(signals.apply_quality_gate(pd.DataFrame(rows), mood["max_picks"]))
+    df = signals.add_ranks(signals.apply_quality_gate(pd.DataFrame(rows), max_picks, rules, pause_reason))
     df = df.sort_values(["rank_overall", "ticker"]).reset_index(drop=True)
     # category medians, so each stock's valuation and growth can be compared with its peers
     peer_keys = ["forwardPE", "priceToSalesTrailing12Months", "revenueGrowth",
@@ -155,7 +176,9 @@ def run(args) -> pd.DataFrame:
         "engine": {k: model.get(k) for k in ("version", "weights", "trained", "promoted_on",
                                                "last_check", "history")},
         "scorecard": card,
-        "mood": mood, "fx_gbpusd": fx_gbpusd,
+        "mood": mood, "fx_gbpusd": fx_gbpusd, "health": health, "max_picks": max_picks,
+        "pause_reason": pause_reason, "rules": rules, "plan": plan,
+        "audit": model.get("audit"), "plan_test": model.get("plan_test"),
         "changes": diff,
         "peer_medians": medians,
         "run_date": today.isoformat(), "demo": args.demo, "scanned": len(df),

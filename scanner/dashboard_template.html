@@ -124,6 +124,7 @@ footer{margin-top:30px;color:var(--muted);font-size:12.5px;line-height:1.6}
 .taction{font-size:14.5px;font-weight:600;margin:8px 0 4px}
 .plan{background:var(--soft);border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin:10px 0}
 .pick .plan{margin-bottom:0}
+.plan a{color:var(--blue)}
 .plan .qh{font-size:12px;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);font-weight:600;margin-bottom:6px}
 .pgrid{display:grid;grid-template-columns:auto 1fr;gap:3px 14px;font-size:14px}
 .pgrid span{color:var(--muted)}.pgrid small{color:var(--muted);font-weight:400}
@@ -132,6 +133,10 @@ footer{margin-top:30px;color:var(--muted);font-size:12.5px;line-height:1.6}
 .srow input,.srow select{font:inherit;font-size:15px;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--ink);width:170px}
 .livechip{font-size:11px;font-weight:600;margin-left:6px;vertical-align:2px}
 @media (min-width:721px){.livechip{display:none}}
+.thealth{font-size:13.5px;margin:6px 0;padding:6px 10px;border-radius:8px;background:var(--soft)}
+.thealth.h-failing{background:var(--red-bg);color:var(--red)}.thealth.h-working{background:var(--green-bg);color:var(--green)}
+svg.hchart{width:100%;height:90px;display:block;margin-top:8px;border-radius:6px}
+.ulist{margin:6px 0;padding-left:18px;font-size:13px}
 .chlist{list-style:none;margin:0 0 6px;padding:0;font-size:14px}
 .chlist li{display:grid;grid-template-columns:26px 1fr;padding:6px 0;border-bottom:1px solid var(--line);cursor:pointer}
 .chlist li:last-child{border-bottom:0}
@@ -311,7 +316,8 @@ function money(x, cur){
   const [v,u] = a >= 1e12 ? [a/1e12,"T"] : a >= 1e9 ? [a/1e9,"B"] : a >= 1e6 ? [a/1e6,"M"] : [a,""];
   return `${neg}${s}${v.toFixed(v >= 100 ? 0 : 1)}${u}`;
 }
-const px = (r, v) => v == null ? "—" : r.currency === "GBp" ? `${Number(v).toLocaleString()}p` : `$${Number(v).toLocaleString()}`;
+const nf = v => Number(v).toLocaleString("en-GB", {maximumFractionDigits: 2});
+const px = (r, v) => v == null ? "—" : r.currency === "GBp" ? `${nf(v)}p` : `$${nf(v)}`;
 const mark = ok => ok === true ? `<span class="ok">✓</span>` : ok === false ? `<span class="no">✗</span>` : `<span class="na">–</span>`;
 
 function metric(label, value, peer){
@@ -586,6 +592,48 @@ function item(r){
   </div>`;
 }
 
+
+function healthChart(series){
+  if (!series || series.length < 3) return "";
+  const w = 320, h = 90, vals = series.map(x => x[1] * 100), mx = Math.max(1, ...vals.map(Math.abs));
+  const y = v => (h / 2 - v / mx * (h / 2 - 8)).toFixed(1);
+  const pts = vals.map((v, i) => `${(i / (vals.length - 1) * w).toFixed(1)},${y(v)}`).join(" ");
+  return `<svg class="hchart" viewBox="0 0 ${w} ${h}" preserveAspectRatio="none">
+    <rect x="0" y="0" width="${w}" height="${h/2}" fill="var(--green-bg)" opacity=".5"/><rect x="0" y="${h/2}" width="${w}" height="${h/2}" fill="var(--red-bg)" opacity=".5"/>
+    <line x1="0" x2="${w}" y1="${h/2}" y2="${h/2}" stroke="var(--muted)" stroke-width="1"/>
+    <polyline points="${pts}" fill="none" stroke="var(--ink)" stroke-width="2" vector-effect="non-scaling-stroke"/></svg>
+    <div class="ft" style="display:flex;justify-content:space-between"><span>${fmtDate(series[0][0])}</span><span>${fmtDate(series[series.length-1][0])}</span></div>
+    <div class="ft">Rolling 3-month result. Above the line (green): the strongest charts beat the average stock. Below (red): they lagged it.</div>`;
+}
+
+function researchCards(){
+  const H = meta.health || {}, A = meta.audit || {}, T = meta.plan_test || {};
+  const pc = v => v == null ? "—" : `${v >= 0 ? "+" : ""}${(v * 100).toFixed(2)}%`;
+  const vIcon = {"helps": "✅ Helps", "hurts": "❌ Hurts: switched off", "no clear effect": "➖ No clear effect"};
+  const ruleRows = Object.values(A.rules || {}).map(r => `<tr><td>${esc(r.label)}</td><td>${vIcon[r.verdict] || r.verdict}</td>
+    <td>${pc(r.effect)}</td><td>${r.years_better} of ${r.years}</td></tr>`).join("");
+  const untested = Object.values(A.untested || {}).map(t => `<li>${esc(t)}</li>`).join("");
+  const plan = T.plan ? `Stop ${T.plan.stop_mult}× ATR, target ${T.plan.target_r}× the risk, sell after ${T.plan.time_limit} days` : "";
+  const st = (s, name) => s && s.trades ? `<tr><td>${name}</td><td>${s.trades.toLocaleString()}</td><td>${Math.round(s.win_rate*100)}%</td><td>${pc(s.avg_win)}</td><td>${pc(s.avg_loss)}</td><td>${pc(s.vs_list)}</td></tr>` : "";
+  return `
+    <div class="ecard"><h4>Signal health</h4>
+      <p class="etext"><b>${esc(H.line || "Not enough data yet.")}</b></p>
+      ${H.edge != null ? `<p class="etext">Last 3 months: the top 5 charts each day did ${pc(H.edge)} per 10 days vs the average stock (past year: ${pc(H.edge_year)}). Results known up to ${fmtDate(H.through)}.</p>` : ""}
+      ${healthChart(H.series)}
+      <div class="ft">Working lets up to 5 top picks through, weak 3, failing none. Checked every day.</div></div>
+    ${A.rules ? `<div class="ecard"><h4>Rule audit</h4>
+      <p class="etext">Each rule replayed with and without it, ${esc(A.period)} (${A.rounds} test days). Effect is per 10 days vs the average stock; a rule must help on average and in most years.</p>
+      <table class="etable"><tr><th>Rule</th><th>Verdict</th><th>Effect</th><th>Years better</th></tr>${ruleRows}</table>
+      <details><summary>Rules that can't be tested yet</summary><ul class="ulist">${untested}</ul>
+      <div class="ft">These stay on as common-sense safeguards until they can be tested.</div></details></div>` : ""}
+    ${T.plan ? `<div class="ecard"><h4>Trade plan test</h4>
+      <p class="etext">${T.entries ? T.entries.toLocaleString() : ""} past entries replayed as complete trades (buy at the close; sell at the stop, the target or the time limit). ${T.grid_size} combinations compared on older years, then checked on trades from ${new Date(T.test_from + "T12:00:00").toLocaleDateString("en-GB", {day: "numeric", month: "short", year: "numeric"})} onwards that it never saw.</p>
+      <p class="etext"><b>In use: ${esc(plan)}.</b> ${T.adopted_new ? "Adopted because it beat the previous plan on the unseen trades." : "Kept: no other combination beat it on the unseen trades."}</p>
+      <table class="etable"><tr><th>Unseen trades</th><th>Trades</th><th>Won</th><th>Avg win</th><th>Avg loss</th><th>vs list</th></tr>
+        ${st(T.candidate_test, "Best on older years")}${st(T.current_test, "Previous plan")}</table>
+      <div class="ft">"vs list" = each trade's return minus what holding the whole list returned over the same days.</div></div>` : ""}`;
+}
+
 function engineSection(){
   const E = meta.engine || {}, C = meta.scorecard || {}, w = E.weights || {};
   const names = {t_trend:"Trend", t_macd:"MACD", t_momentum:"Momentum", t_volume:"Volume", t_relative:"Relative strength"};
@@ -620,7 +668,7 @@ function engineSection(){
   const fund = C.fund_ic != null
     ? `Over ${C.days_scored} days, higher fundamental scores ${C.fund_ic > 0.02 ? "have lined up with better" : C.fund_ic < -0.02 ? "have lined up with worse" : "have not clearly lined up with better"} 10-day results (rank correlation ${C.fund_ic}, positive on ${C.fund_ic_positive_days}% of days).`
     : `Free data has no history of analyst forecasts, so this side learns from live results only. It needs about 40 scan days with results${C.days_scored ? ` (${C.days_scored} so far)` : ""}.`;
-  $("engine").innerHTML = `
+  $("engine").innerHTML = researchCards() + `
     <div class="ecard">
       <h4>Current rule weights</h4>
       <div class="wgrid">${bars}</div>
@@ -646,7 +694,8 @@ function tradePlan(r){
   const buyish = ["🟢 Buy setup", "🟡 Tight-stop trade", "🟡 Watch"].includes(r.signal) || r.top_pick;
   if (!buyish || !r.atr) return "";
   const entryMax = r.close + 0.25 * r.atr, risk = r.close - r.stop;
-  const t1 = r.close + 2 * risk, t2 = r.close + 3 * risk;
+  const P = meta.plan || {stop_mult: 2, target_r: 2, time_limit: 15}, PT = (meta.plan_test || {}).chosen_test || {};
+  const t1 = r.close + P.target_r * risk;
   let size;
   if (SET.acct > 0) {
     const riskBudget = SET.acct * (SET.risk || 1) / 100, perShare = toGBP(r, risk), price = toGBP(r, r.close);
@@ -661,11 +710,12 @@ function tradePlan(r){
     <div class="pgrid">
       <span>Buy up to</span><b>${px(r, entryMax)}</b>
       <span>Stop</span><b>${px(r, r.stop)} <small>(${r.stop_pct}%)</small></b>
-      <span>Target 1</span><b>${px(r, t1)} <small>(+${((t1 / r.close - 1) * 100).toFixed(1)}%)</small></b>
-      <span>Target 2</span><b>${px(r, t2)} <small>(+${((t2 / r.close - 1) * 100).toFixed(1)}%)</small></b>
+      <span>Target</span><b>${px(r, t1)} <small>(+${((t1 / r.close - 1) * 100).toFixed(1)}%)</small></b>
+      <span>Time limit</span><b>${P.time_limit} trading days <small>(sell at the close if neither is hit)</small></b>
     </div>
     <div class="etext">${size}</div>
-    <div class="ft">Don't chase above the buy-up-to price. Targets are 2× and 3× what you risk: take some profit at target 1 and move the stop up to your buy price.</div>
+    ${PT.trades ? `<div class="etext">Tested on ${PT.trades.toLocaleString()} past trades it never trained on: won ${Math.round(PT.win_rate*100)}% of the time, average win ${sgn((PT.avg_win*100).toFixed(1))}%, average loss ${(PT.avg_loss*100).toFixed(1)}%, ${sgn((PT.vs_list*100).toFixed(2))}% per trade vs holding the whole list.</div>` : ""}
+    <div class="ft">Stop ${P.stop_mult}× ATR, target ${P.target_r}× what you risk, sell after ${P.time_limit} days: the combination that worked best in the trade plan test. Don't chase above the buy-up-to price.</div>
   </div>`;
 }
 
@@ -685,7 +735,8 @@ function todayCard(){
   const ch = (meta.changes || {}).items || [];
   const earn = rows.filter(r => r.signal.startsWith("⚠")).map(r => r.ticker);
   let action;
-  if (m.state === "risk-off") action = "No new buys while the market is risk-off. Check the stops on anything you hold.";
+  if (meta.pause_reason) action = `No new buys: ${meta.pause_reason}. Check the stops on anything you hold.`;
+  else if (m.state === "risk-off") action = "No new buys while the market is risk-off. Check the stops on anything you hold.";
   else if (tops.length) action = `Look at ${tops.slice(0,3).join(", ")}${tops.length > 3 ? ` and ${tops.length - 3} more` : ""}: each has a trade plan below.`;
   else action = "Nothing to do today. No stock passed every check, and that's fine.";
   const checks = (m.checks || []).map(c => `<li>${mark(c.ok)}<span>${esc(c.label)}</span><span class="d">${esc(c.detail)}</span></li>`).join("");
@@ -697,6 +748,7 @@ function todayCard(){
       <li><b>${ch.length}</b> change${ch.length === 1 ? "" : "s"} since the last scan</li>
       ${earn.length ? `<li><b>${earn.length}</b> reporting within a week: ${earn.join(", ")}</li>` : ""}
     </ul>
+    ${(meta.health || {}).line ? `<div class="thealth h-${meta.health.state}">${{working:"✅",weak:"➖",failing:"⚠️"}[meta.health.state] || ""} ${esc(meta.health.line)}</div>` : ""}
     <div class="taction">👉 ${esc(action)}</div>
     ${checks ? `<details><summary>How the market mood is worked out</summary><ul class="checks" style="margin-top:6px">${checks}</ul>
       ${m.uk_note ? `<div class="ft">${esc(m.uk_note)}</div>` : ""}<div class="ft">Risk-on allows up to 5 top picks, neutral 3, risk-off none. Never more than 2 from one category.</div></details>` : ""}

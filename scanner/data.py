@@ -37,7 +37,7 @@ PROFILE_TEXT = ["sector", "industry", "recommendationKey", "financialCurrency", 
 
 # ---------- prices ----------
 
-def get_prices(tickers: list[str], period: str = "4y") -> dict[str, pd.DataFrame]:
+def get_prices(tickers: list[str], period: str = "10y") -> dict[str, pd.DataFrame]:
     """Daily OHLCV for each ticker, oldest first. Tickers that fail are left out."""
     import yfinance as yf
 

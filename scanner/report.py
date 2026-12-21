@@ -81,6 +81,11 @@ def alert_text(df: pd.DataFrame, meta: dict, holdings: dict | None = None) -> tu
     if mood:
         icon = {"risk-on": "☀️", "neutral": "⛅", "risk-off": "🌧️"}[mood["state"]]
         lines.append(f"{icon} MARKET: {mood['line']}")
+    hl = meta.get("health") or {}
+    if hl.get("edge") is not None:
+        icon = {"working": "✅", "weak": "➖", "failing": "⚠️"}.get(hl["state"], "")
+        lines.append(f"{icon} CHART SIGNALS: {hl['line']} (last 3 months: {hl['edge'] * 100:+.2f}% per 10 days vs the average stock)")
+    if mood or hl:
         lines.append("")
     if holdings:
         lines += holdings_lines(df, holdings)
@@ -99,7 +104,10 @@ def alert_text(df: pd.DataFrame, meta: dict, holdings: dict | None = None) -> tu
         lines.append("⭐ TOP PICKS (passed every check)")
         lines += [_line(r) for _, r in picks.iterrows()]
     else:
-        lines.append("No stock passed every check today. No trade is better than a weak one.")
+        if meta.get("pause_reason"):
+            lines.append(f"Top picks paused: {meta['pause_reason']}.")
+        else:
+            lines.append("No stock passed every check today. No trade is better than a weak one.")
     if len(buys):
         lines.append("🟢 Other buy setups: " + ", ".join(buys["ticker"].head(6)))
     if len(tight):

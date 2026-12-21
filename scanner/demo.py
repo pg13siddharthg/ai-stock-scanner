@@ -10,7 +10,7 @@ import numpy as np
 import pandas as pd
 
 
-def _series(seed: int, days: int = 1000) -> pd.DataFrame:
+def _series(seed: int, days: int = 2600) -> pd.DataFrame:
     rng = np.random.default_rng(seed)
     idx = pd.bdate_range(end=pd.Timestamp.today().normalize(), periods=days)
     drift = rng.normal(0.0004, 0.0006)
