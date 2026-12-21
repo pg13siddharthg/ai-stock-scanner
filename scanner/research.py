@@ -39,9 +39,10 @@ HEALTH_CAP = {"working": 5, "weak": 3, "failing": 0}
 ROUND_STEP = 5                       # sample a round every 5 trading days for the audit
 HELPS = 0.0015                       # +0.15% per 10 days, and better in at least 60% of years
 
-DEFAULT_PLAN = {"stop_mult": 2.0, "target_r": 2.0, "time_limit": 15}
+DEFAULT_PLAN = {"stop_mult": 2.0, "target_r": 2.0, "time_limit": 15, "trailing": False}
 GRID_STOP = [1.5, 2.0, 2.5, 3.0]
-GRID_TARGET = [1.5, 2.0, 3.0]
+GRID_TARGET = [1.5, 2.0, 3.0, None]   # None = no target: let winners run until the stop or time limit
+GRID_TRAIL = [False, True]
 GRID_TIME = [10, 15, 20]
 TEST_DAYS = 504                      # last ~2 years are kept unseen for the trade plan check
 
@@ -234,13 +235,23 @@ def _paths(hists: dict[str, pd.DataFrame], entries: pd.DataFrame, max_days: int,
     return c0, a0, O, H, L, C, U / u0[:, None] - 1
 
 
-def simulate(c0, a0, O, H, L, C, stop_mult, target_r, T, UR=None):
-    """Returns each trade's return, and (if UR is given) its return minus the list's over the same days."""
+def simulate(c0, a0, O, H, L, C, stop_mult, target_r, T, UR=None, trailing=False):
+    """Returns each trade's return, and (if UR is given) its return minus the list's over the same days.
+
+    trailing=True: the stop follows the highest close so far, staying stop_mult x ATR below it
+    (it only ever moves up). target_r=None: no profit target, exit only by stop or time limit."""
     ok = ~np.isnan(C[:, T - 1])
     c0, a0, O, H, L, C = c0[ok], a0[ok], O[ok, :T], H[ok, :T], L[ok, :T], C[ok, :T]
     risk = stop_mult * a0
-    stop, tgt = c0 - risk, c0 + target_r * risk
-    hs, ht = L <= stop[:, None], H >= tgt[:, None]
+    stop0 = c0 - risk
+    tgt = c0 + (target_r if target_r else np.inf) * risk
+    if trailing:
+        peak = np.maximum.accumulate(np.concatenate([c0[:, None], C[:, :T - 1]], axis=1), axis=1)
+        stopM = np.maximum(stop0[:, None], peak - risk[:, None])
+    else:
+        stopM = np.repeat(stop0[:, None], T, axis=1)
+    stop = stopM  # per-day stop level
+    hs, ht = L <= stopM, H >= tgt[:, None]
     ds = np.where(hs.any(1), hs.argmax(1), T)
     dt = np.where(ht.any(1), ht.argmax(1), T)
     rows = np.arange(len(c0))
@@ -248,7 +259,8 @@ def simulate(c0, a0, O, H, L, C, stop_mult, target_r, T, UR=None):
     s_first = (ds <= dt) & (ds < T)            # same day: assume the stop came first (cautious)
     t_first = (dt < ds) & (dt < T)
     o = O[rows, np.minimum(ds, T - 1)]
-    exit_px[s_first] = np.minimum(o[s_first], stop[s_first])       # gapped below the stop: sold at the open
+    sd = stop[rows, np.minimum(ds, T - 1)]
+    exit_px[s_first] = np.minimum(o[s_first], sd[s_first])       # gapped below the stop: sold at the open
     o = O[rows, np.minimum(dt, T - 1)]
     exit_px[t_first] = np.maximum(o[t_first], tgt[t_first])
     ret = exit_px / c0 - 1
@@ -287,20 +299,19 @@ def plan_test(hists: dict[str, pd.DataFrame], f: pd.DataFrame, current: dict | N
 
     def run(p, mask):
         r, x = simulate(c0[mask], a0[mask], O[mask], H[mask], L[mask], C[mask],
-                        p["stop_mult"], p["target_r"], p["time_limit"], UR[mask])
+                        p["stop_mult"], p["target_r"], p["time_limit"], UR[mask], p.get("trailing", False))
         return _stats(r, x)
 
     grid = []
-    for s in GRID_STOP:
-        for t in GRID_TARGET:
-            for T in GRID_TIME:
-                p = {"stop_mult": s, "target_r": t, "time_limit": T}
-                tr = run(p, ~is_test)
-                if tr["trades"] >= 100:
-                    grid.append((tr["vs_list"], p, tr))
+    combos = [{"stop_mult": s, "target_r": t, "time_limit": T, "trailing": tr_}
+              for s in GRID_STOP for t in GRID_TARGET for T in GRID_TIME for tr_ in GRID_TRAIL]
+    for p in combos:
+        tr = run(p, ~is_test)
+        if tr["trades"] >= 100:
+            grid.append((tr["vs_list"], p, tr))
     grid.sort(key=lambda x: -x[0])
     best = grid[0][1]
-    current = dict(current or DEFAULT_PLAN)
+    current = {**DEFAULT_PLAN, **(current or {})}
     best_test, cur_test = run(best, is_test), run(current, is_test)
     adopt = best != current and best_test["vs_list"] >= cur_test["vs_list"]
     chosen = best if adopt else current
@@ -312,3 +323,140 @@ def plan_test(hists: dict[str, pd.DataFrame], f: pd.DataFrame, current: dict | N
         "test_from": str(pd.Timestamp(split).date()), "entries": int(len(entries)),
         "grid_size": len(grid),
     }
+
+
+# ---------- 4. strategy lab: does anything work better than 10-day chart signals? ----------
+#
+# Two hypotheses, tested on the same ~10 years and judged against holding the whole list:
+#
+#  A. Longer-horizon momentum. Research on momentum mostly finds it over 3-12 months, not days:
+#     stocks that led over the past 6-12 months tend to keep leading for a while. Each variant
+#     ranks the list, holds the top 5 for 1 or 3 months, then re-ranks (no overlapping trades).
+#     "12-1" means the return from 12 months ago to 1 month ago (the last month is skipped, a
+#     standard adjustment because very recent winners often dip back briefly).
+#
+#  B. Market mood as a timing tool. Instead of picking stocks, hold the whole list and change how
+#     much you hold with the mood. The point here is mainly smaller falls, so the worst drawdown is
+#     reported alongside the return.
+#
+# Nothing here is fitted: the variants are fixed in advance. Even so, testing several variants means
+# one can look good by luck, which is why a verdict needs a strong t-statistic, most years positive,
+# and a positive result in the last 3 years.
+
+LAB_TOP = 5
+MOMENTUM = {
+    "m12_1": "12-month momentum (skip last month)",
+    "m6_1": "6-month momentum (skip last month)",
+    "m3": "3-month momentum",
+    "tech": "Today's chart score (for comparison)",
+}
+
+
+def _close_panel(hists):
+    close = pd.concat({t: h["Close"] for t, h in hists.items()}, axis=1).sort_index()
+    return close.ffill(limit=3)  # bridge UK/US holiday gaps
+
+
+def _momentum_signals(hists, close):
+    tech = pd.concat({t: h["tech_score"] for t, h in hists.items()}, axis=1).reindex(close.index).ffill(limit=3)
+    return {
+        "m12_1": close.shift(21) / close.shift(252) - 1,
+        "m6_1": close.shift(21) / close.shift(126) - 1,
+        "m3": close / close.shift(63) - 1,
+        "tech": tech,
+    }
+
+
+def _verdict(t, years_share, recent):
+    if t >= 2 and years_share >= 0.6 and (recent or 0) > 0:
+        return "edge"
+    if t >= 1 and years_share >= 0.5:
+        return "promising, not proven"
+    return "no edge"
+
+
+def momentum_lab(hists) -> dict:
+    close = _close_panel(hists)
+    sigs = _momentum_signals(hists, close)
+    dates = close.index
+    recent_from = dates[-1] - pd.Timedelta(days=3 * 365)
+    out = []
+    for key, label in MOMENTUM.items():
+        sig = sigs[key]
+        for H in (21, 63):
+            fwd = close.shift(-H) / close - 1
+            ex, spread, when = [], [], []
+            for i in range(252, len(dates) - H, H):
+                d = dates[i]
+                s, f = sig.loc[d], fwd.loc[d]
+                ok = s.notna() & f.notna()
+                if ok.sum() < 15:
+                    continue
+                s, f = s[ok], f[ok]
+                top, bot = s.nlargest(LAB_TOP).index, s.nsmallest(LAB_TOP).index
+                ex.append(float(f[top].mean() - f.mean()))
+                spread.append(float(f[top].mean() - f[bot].mean()))
+                when.append(d)
+            if len(ex) < 12:
+                continue
+            ex = pd.Series(ex, index=pd.DatetimeIndex(when))
+            per_year = 252 / H
+            t = float(ex.mean() / (ex.std(ddof=1) / np.sqrt(len(ex)))) if ex.std() > 0 else 0.0
+            yearly = ex.groupby(ex.index.year).mean()
+            recent = ex[ex.index >= recent_from]
+            out.append({
+                "key": key, "label": label, "hold_days": H,
+                "periods": int(len(ex)),
+                "annual_vs_list": round(float(ex.mean() * per_year), 4),
+                "beat_share": round(float((ex > 0).mean()), 3),
+                "years_better": int((yearly > 0).sum()), "years": int(len(yearly)),
+                "recent_annual": round(float(recent.mean() * per_year), 4) if len(recent) else None,
+                "top_minus_bottom_annual": round(float(np.mean(spread) * per_year), 4),
+                "t_stat": round(t, 2),
+                "verdict": _verdict(t, float((yearly > 0).mean()), recent.mean() if len(recent) else None),
+                "from": str(ex.index[0].date()),
+            })
+    return {"rows": out}
+
+
+def _perf(r: pd.Series) -> dict:
+    eq = (1 + r).cumprod()
+    years = len(r) / 252
+    cagr = float(eq.iloc[-1] ** (1 / years) - 1) if years > 0 else 0.0
+    vol = float(r.std() * np.sqrt(252))
+    dd = float((eq / eq.cummax() - 1).min())
+    yearly = (1 + r).groupby(r.index.year).prod() - 1
+    return {"annual": round(cagr, 4), "volatility": round(vol, 4), "worst_fall": round(dd, 4),
+            "worst_year": round(float(yearly.min()), 4), "worst_year_label": int(yearly.idxmin()),
+            "return_per_risk": round(cagr / vol, 2) if vol else None}
+
+
+def mood_timing_lab(hists, indexes) -> dict:
+    close = _close_panel(hists)
+    r = close.pct_change().mean(axis=1, skipna=True).dropna()
+    caps = _mood_series(indexes, r.index, breadth_series(hists))
+    qqq = indexes.get("QQQ")
+    start = r.index[0]
+    for c in (indexes.get("QQQ"), indexes.get("SMH")):
+        if c is not None and len(c.dropna()) > 200:
+            start = max(start, pd.to_datetime(c.dropna().index[200]))
+    r = r[r.index >= start]
+    state = caps.reindex(r.index).shift(1)  # decided at yesterday's close, acted on today
+    exposures = {
+        "always": ("Always hold the whole list", pd.Series(1.0, index=r.index)),
+        "skip_risk_off": ("Hold, but go to cash when risk-off", (state != 0).astype(float)),
+        "scale": ("Full when risk-on, half when neutral, cash when risk-off",
+                  state.map({5: 1.0, 3: 0.5, 0: 0.0}).fillna(1.0)),
+    }
+    if qqq is not None and len(qqq.dropna()) > 250:
+        q = qqq.dropna()
+        q.index = pd.to_datetime(q.index)
+        above = (q > q.rolling(200).mean()).astype(float).reindex(r.index, method="ffill").shift(1).fillna(1.0)
+        exposures["qqq200"] = ("Hold only when the Nasdaq-100 is above its 200-day average", above)
+    recent_from = r.index[-1] - pd.Timedelta(days=3 * 365)
+    rows = []
+    for key, (label, e) in exposures.items():
+        sr = e * r  # cash earns nothing here, a slightly harsh assumption for the timed versions
+        rows.append({"key": key, "label": label, "invested": round(float(e.mean()), 3),
+                     **_perf(sr), "recent": _perf(sr[sr.index >= recent_from])})
+    return {"from": str(r.index[0].date()), "to": str(r.index[-1].date()), "rows": rows}

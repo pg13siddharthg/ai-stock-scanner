@@ -91,7 +91,27 @@ def run(args):
         return
     latest = json.loads(LATEST.read_text())
     holdings = parse_holdings(os.environ.get("HOLDINGS", ""))
-    tickers = sorted(set(latest["stocks"]) | {"QQQ"})
+    # your Trading 212 holdings, with the trailing stops worked out at the last evening scan
+    pf_path, passphrase = Path("docs/portfolio.enc.json"), os.environ.get("PORTFOLIO_PASSPHRASE", "")
+    if pf_path.exists() and passphrase and not args.demo:
+        try:
+            from .portfolio import decrypt
+            pf = decrypt(json.loads(pf_path.read_text()), passphrase)
+            for h in pf["holdings"]:
+                holdings.setdefault(h["ticker"], h.get("avg_price"))
+                if h.get("stop") and h["ticker"] in latest["stocks"]:
+                    latest["stocks"][h["ticker"]]["stop"] = h["stop"]
+        except Exception as e:
+            log.warning("Couldn't read the portfolio file: %s", e)
+    if not args.demo and os.environ.get("T212_API_KEY"):
+        try:
+            from . import t212
+            live = t212.fetch()
+            for p_ in (live or {}).get("positions", []):
+                holdings.setdefault(p_["ticker"], p_["avg_price"])  # picks up anything bought today
+        except Exception as e:
+            log.warning("Trading 212: %s", e)
+    tickers = sorted(set(latest["stocks"]) | set(holdings) | {"QQQ"})
 
     if args.demo:
         import numpy as np

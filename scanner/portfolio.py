@@ -1,0 +1,184 @@
+"""Your position manager: one suggested action per holding, plus a portfolio overview.
+
+These are discipline rules, not predictions. The scanner's tests found no proven edge in picking
+stocks within this list, so it doesn't pretend to forecast. What it does is apply the habits that
+protect money: cut losers at the stop, protect gains with a trailing stop, don't let one position
+dominate, don't add to losers, and know when results are due. The exit rules are the ones that did
+best in the trade plan test (see the Learning engine section).
+
+Priority of actions: Exit > Trim > Add > Hold. Earnings warnings are added to any of them.
+"""
+import base64
+import json
+import logging
+import os
+from datetime import date
+
+import numpy as np
+import pandas as pd
+
+from .signals import AVOID, BUY, EARN, EXIT, TIGHT, WATCH
+
+log = logging.getLogger("scanner")
+
+MAX_WEIGHT = 0.20       # one holding above 20% of the portfolio: suggest trimming
+MAX_ADD_WEIGHT = 0.15   # don't suggest adding to anything already above 15%
+MAX_CATEGORY = 0.40     # one category above 40%: flag concentration
+
+
+def _num(d: dict, *words):
+    """First number in a (possibly nested) dict whose key contains all the words."""
+    for k, v in (d or {}).items():
+        if isinstance(v, dict):
+            n = _num(v, *words)
+            if n is not None:
+                return n
+        elif isinstance(v, (int, float)) and all(w in k.lower() for w in words):
+            return float(v)
+    return None
+
+
+def manage(t212: dict, df: pd.DataFrame, hists: dict[str, pd.DataFrame], plan: dict, today: date) -> dict:
+    rows = df.set_index("ticker")
+    positions = t212["positions"]
+    invested = sum(p["value"] for p in positions)
+    cash = _num(t212.get("summary"), "free") or _num(t212.get("summary"), "available") or 0.0
+    total = _num(t212.get("summary"), "total") or (invested + cash)
+    total = total if total > 0 else invested or 1.0
+    k = plan.get("stop_mult", 2.0)
+
+    out, risk_total, by_cat, earnings = [], 0.0, {}, []
+    for p in positions:
+        t = p["ticker"]
+        weight = p["value"] / total
+        pnl_pct = p["pnl"] / p["cost"] if p["cost"] else 0.0
+        h = {"ticker": t, "name": p["name"], "quantity": p["quantity"], "avg_price": p["avg_price"],
+             "price": p["price"], "value": round(p["value"], 2), "pnl": round(p["pnl"], 2),
+             "pnl_pct": round(pnl_pct, 4), "weight": round(weight, 4), "opened": p["opened"]}
+        if t not in rows.index or t not in hists:
+            h.update({"action": "hold", "headline": "Not in the scan list, so no signals",
+                      "reasons": ["Add it to universe.csv to get stops and signals for it."], "category": "Not scanned"})
+            by_cat["Not scanned"] = by_cat.get("Not scanned", 0) + weight
+            out.append(h)
+            continue
+        r, hist = rows.loc[t], hists[t]
+        cat = r["category"]
+        by_cat[cat] = by_cat.get(cat, 0) + weight
+        atr, close = float(r["atr"]), float(r["close"])
+
+        # stops: the initial stop from the buy price, and a trailing stop under the highest close since
+        opened = pd.Timestamp(p["opened"]) if p["opened"] else hist.index[-60]
+        since = hist[hist.index >= opened]
+        peak = float(since["Close"].max()) if len(since) else close
+        atr_entry = float(since["atr"].iloc[0]) if len(since) and pd.notna(since["atr"].iloc[0]) else atr
+        initial = p["avg_price"] - k * atr_entry
+        trailing = peak - k * atr if plan.get("trailing") else initial
+        stop = max(initial, trailing, close * 0.01)
+        days_held = int(len(since)) - 1 if len(since) else 0
+        r_mult = (close - p["avg_price"]) / (k * atr_entry) if atr_entry else 0.0
+        risk_gbp = max(0.0, (close - stop) / close) * p["value"]
+        risk_total += risk_gbp
+        h.update({"category": cat, "signal": r["signal"], "stop": round(stop, 2),
+                  "stop_kind": "trailing" if plan.get("trailing") and trailing > initial else "initial",
+                  "stop_gap": round(stop / close - 1, 4), "days_held": days_held,
+                  "r_multiple": round(r_mult, 2), "risk_to_stop": round(risk_gbp, 2),
+                  "currency": r["currency"], "next_earnings": r.get("next_earnings") or ""})
+
+        reasons, action, headline = [], "hold", ""
+        ext = close / float(r["sma20"]) - 1 if r["sma20"] else 0.0
+        target = plan.get("target_r")
+        # --- exit
+        if close <= stop:
+            action, headline = "exit", f"Closed below its {h['stop_kind']} stop ({stop:,.2f})"
+        elif r["signal"] == EXIT:
+            action, headline = "exit", "Signal turned to Exit: weak chart and weak fundamentals"
+        elif r["signal"] == AVOID and pnl_pct < 0:
+            action, headline = "exit", "Signal is Avoid and the position is losing: the reason for owning it has weakened"
+        elif days_held >= plan.get("time_limit", 15) and r_mult < 0.5 and r["signal"] not in (BUY, TIGHT):
+            action, headline = "exit", f"No real progress after {days_held} trading days (the tested plan sells after {plan.get('time_limit', 15)})"
+        # --- trim
+        elif target and r_mult >= target:
+            action, headline = "trim", f"Reached its target ({target}× the risk): take some profit and raise the stop to your buy price"
+        elif weight > MAX_WEIGHT:
+            action, headline = "trim", f"It's {weight:.0%} of your portfolio: one stock this size can do real damage"
+        elif r["rsi"] >= 80 and ext > 0.25:
+            action, headline = "trim", f"Very stretched (RSI {r['rsi']:.0f}, {ext:.0%} above its 20-day average): consider taking some profit"
+        # --- add
+        elif (pnl_pct > 0 and r["signal"] in (BUY, TIGHT, WATCH) and ext <= 0.10
+              and weight < MAX_ADD_WEIGHT and r["signal"] != EARN and r["tech_score"] >= 2):
+            action, headline = "add", "In profit, still a buy-type chart and not stretched: adding is reasonable"
+        else:
+            headline = "Nothing to do"
+            if pnl_pct <= 0 and r["signal"] in (BUY, TIGHT, WATCH):
+                reasons.append("Rule: never add to a losing position, however good the chart looks.")
+            if r.get("buy_below"):
+                reasons.append(f"Stretched: wait for it to drop below {r['buy_below']:g} before adding.")
+
+        if r["signal"] == EARN or (r.get("next_earnings") and 0 <= (date.fromisoformat(r["next_earnings"]) - today).days <= 7):
+            when = date.fromisoformat(r["next_earnings"]).strftime("%a %-d %b") if r.get("next_earnings") else "soon"
+            reasons.append(f"Results due {when}: decide now whether to hold through them. They can move the price 10%+ either way.")
+            earnings.append(t)
+        gap = "already broken" if close <= stop else f"{h['stop_gap']:+.1%} away"
+        reasons.append(f"Stop {stop:,.2f} ({gap}); held {days_held} trading days; {r_mult:+.1f}R so far "
+                       f"(R = the amount risked at the start).")
+        h.update({"action": action, "headline": headline, "reasons": reasons})
+        out.append(h)
+
+    order = {"exit": 0, "trim": 1, "add": 2, "hold": 3}
+    out.sort(key=lambda x: (order[x["action"]], -x["value"]))
+    cats = sorted(({"category": c, "weight": round(w, 4)} for c, w in by_cat.items()), key=lambda x: -x["weight"])
+    warnings = [f"{c['weight']:.0%} of your portfolio is in {c['category']}" for c in cats if c["weight"] > MAX_CATEGORY]
+    ai_share = sum(c["weight"] for c in cats if c["category"] != "Not scanned")
+    return {
+        "date": today.isoformat(), "total": round(total, 2), "invested": round(invested, 2),
+        "cash": round(cash, 2), "pnl": round(sum(p["pnl"] for p in positions), 2),
+        "risk_to_stops": round(risk_total, 2), "risk_pct": round(risk_total / total, 4),
+        "ai_share": round(ai_share, 4), "categories": cats, "warnings": warnings,
+        "earnings": earnings, "holdings": out,
+        "stops": {h["ticker"]: h.get("stop") for h in out if h.get("stop")},
+    }
+
+
+# ---------- encryption: the dashboard is public, so the portfolio is stored scrambled ----------
+
+ITERATIONS = 600_000
+
+
+def encrypt(obj: dict, passphrase: str) -> dict:
+    """AES-256-GCM with a key derived from your passphrase (PBKDF2-SHA256, 600k rounds).
+    The dashboard decrypts it in your browser; the passphrase never leaves your phone."""
+    from cryptography.hazmat.primitives import hashes
+    from cryptography.hazmat.primitives.ciphers.aead import AESGCM
+    from cryptography.hazmat.primitives.kdf.pbkdf2 import PBKDF2HMAC
+
+    salt, iv = os.urandom(16), os.urandom(12)
+    key = PBKDF2HMAC(algorithm=hashes.SHA256(), length=32, salt=salt, iterations=ITERATIONS).derive(passphrase.encode())
+    data = AESGCM(key).encrypt(iv, json.dumps(obj).encode(), None)
+    b64 = lambda b: base64.b64encode(b).decode()
+    return {"v": 1, "iter": ITERATIONS, "salt": b64(salt), "iv": b64(iv), "data": b64(data)}
+
+
+def decrypt(blob: dict, passphrase: str) -> dict:
+    from cryptography.hazmat.primitives import hashes
+    from cryptography.hazmat.primitives.ciphers.aead import AESGCM
+    from cryptography.hazmat.primitives.kdf.pbkdf2 import PBKDF2HMAC
+
+    d = lambda s: base64.b64decode(s)
+    key = PBKDF2HMAC(algorithm=hashes.SHA256(), length=32, salt=d(blob["salt"]), iterations=blob["iter"]).derive(passphrase.encode())
+    return json.loads(AESGCM(key).decrypt(d(blob["iv"]), d(blob["data"]), None))
+
+
+def alert_lines(pf: dict) -> list[str]:
+    """For the phone alert: tickers and actions only, no amounts (ntfy topics are not truly private)."""
+    icon = {"exit": "🔴 EXIT", "trim": "🟡 TRIM", "add": "🟢 ADD", "hold": "⚪ HOLD"}
+    lines = ["📌 YOUR PORTFOLIO"]
+    for h in pf["holdings"]:
+        if h["action"] != "hold" or any("Results due" in x for x in h["reasons"]):
+            extra = " ⚠️ results soon" if h["ticker"] in pf["earnings"] else ""
+            lines.append(f"{icon[h['action']]} {h['ticker']}: {h['headline']}{extra}")
+    holds = [h["ticker"] for h in pf["holdings"] if h["action"] == "hold" and h["ticker"] not in pf["earnings"]]
+    if holds:
+        lines.append("⚪ Hold: " + ", ".join(holds))
+    lines += [f"⚠️ {w}" for w in pf["warnings"]]
+    lines.append("Details: unlock My portfolio on the dashboard.")
+    return lines

@@ -136,7 +136,16 @@ footer{margin-top:30px;color:var(--muted);font-size:12.5px;line-height:1.6}
 .thealth{font-size:13.5px;margin:6px 0;padding:6px 10px;border-radius:8px;background:var(--soft)}
 .thealth.h-failing{background:var(--red-bg);color:var(--red)}.thealth.h-working{background:var(--green-bg);color:var(--green)}
 svg.hchart{width:100%;height:90px;display:block;margin-top:8px;border-radius:6px}
+.lab{grid-column:1/-1}
+.lab h5{margin:14px 0 4px;font-size:14px}
 .ulist{margin:6px 0;padding-left:18px;font-size:13px}
+.btn{font:inherit;font-size:15px;padding:8px 14px;border-radius:8px;border:1px solid var(--ink);background:var(--ink);color:var(--bg);cursor:pointer}
+#pf-pass{font:inherit;font-size:15px;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--ink);flex:1 1 180px}
+.pfh-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:10px;margin-top:10px}
+.pfh-item{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px 14px}
+.pfh-top{display:flex;justify-content:space-between;align-items:center}
+.pfh-top .tk{font-weight:700;font-size:17px;cursor:pointer}
+.ft a{color:var(--blue)}
 .chlist{list-style:none;margin:0 0 6px;padding:0;font-size:14px}
 .chlist li{display:grid;grid-template-columns:26px 1fr;padding:6px 0;border-bottom:1px solid var(--line);cursor:pointer}
 .chlist li:last-child{border-bottom:0}
@@ -172,6 +181,9 @@ svg.qbars{width:100%;height:120px;display:block}
   </header>
 
   <div id="today"></div>
+
+  <h2 id="pfh" hidden>🔒 My portfolio</h2>
+  <div id="portfolio"></div>
 
   <h2>🆕 What changed</h2>
   <div id="changes"></div>
@@ -606,6 +618,32 @@ function healthChart(series){
     <div class="ft">Rolling 3-month result. Above the line (green): the strongest charts beat the average stock. Below (red): they lagged it.</div>`;
 }
 
+
+function labCard(){
+  const L = meta.lab || {}, M = (L.momentum || {}).rows || [], T = L.mood_timing || {};
+  if (!M.length && !(T.rows || []).length) return "";
+  const pc = (v, d = 1) => v == null ? "—" : `${v >= 0 ? "+" : ""}${(v * 100).toFixed(d)}%`;
+  const vIcon = {"edge": "✅ Edge", "promising, not proven": "🟡 Promising", "no edge": "➖ No edge"};
+  const mRows = M.map(r => `<tr><td>${esc(r.label.replace(" (skip last month)", ", skip last month"))}
+    <div class="ft">Hold ${r.hold_days === 21 ? "1 month" : "3 months"} · last 3 yrs ${pc(r.recent_annual)} · t-stat ${r.t_stat}</div></td>
+    <td><b>${pc(r.annual_vs_list)}</b></td><td>${r.years_better}/${r.years}</td><td>${vIcon[r.verdict] || r.verdict}</td></tr>`).join("");
+  const tRows = (T.rows || []).map(r => `<tr><td>${esc(r.label)}
+    <div class="ft">Invested ${Math.round(r.invested * 100)}% of the time · worst year ${pc(r.worst_year, 0)} (${r.worst_year_label})</div></td>
+    <td><b>${pc(r.annual)}</b></td><td>${pc(r.worst_fall, 0)}</td><td>${r.return_per_risk ?? "—"}</td></tr>`).join("");
+  return `<div class="ecard lab"><h4>Strategy lab</h4>
+    <p class="etext">Tests of ideas that might work better than 10-day chart signals, on the same ~10 years. Updated monthly${meta.research_date ? ` (last ${fmtDate(meta.research_date)})` : ""}. Nothing here changes the picks yet. It's evidence for deciding what should.</p>
+    ${M.length ? `<h5>A. Hold the leaders for longer</h5>
+    <p class="ft">Rank the list, hold the top 5 for 1 or 3 months, then re-rank. Figures are per year, compared with holding the whole list.</p>
+    <table class="etable"><tr><th>Ranked by</th><th>Per year vs list</th><th>Years better</th><th>Verdict</th></tr>${mRows}</table>
+    <p class="ft">t-stat: how far the result is from luck. Around 2 or more is convincing; under 1 is noise. An "Edge" needs a t-stat of 2+, most years better and a positive last 3 years.</p>` : ""}
+    ${tRows ? `<h5>B. Use the market mood to decide how much to hold</h5>
+    <p class="ft">Hold the whole list, changing how much with the mood (decided at the previous close). Cash earns nothing here. ${fmtDate(T.from)} ${T.from ? T.from.slice(0,4) : ""} to now.</p>
+    <table class="etable"><tr><th>Approach</th><th>Per year</th><th>Worst fall</th><th>Return per risk</th></tr>${tRows}</table>
+    <p class="ft">Timing usually gives up some return in exchange for smaller falls. The fairest single comparison is "return per unit of risk": higher is better.</p>` : ""}
+    <p class="ft">Caveat: the list is today's AI stocks, so their past looks better than it would have looked at the time. Comparing with the list's own average removes most, not all, of that bias.</p>
+  </div>`;
+}
+
 function researchCards(){
   const H = meta.health || {}, A = meta.audit || {}, T = meta.plan_test || {};
   const pc = v => v == null ? "—" : `${v >= 0 ? "+" : ""}${(v * 100).toFixed(2)}%`;
@@ -613,7 +651,7 @@ function researchCards(){
   const ruleRows = Object.values(A.rules || {}).map(r => `<tr><td>${esc(r.label)}</td><td>${vIcon[r.verdict] || r.verdict}</td>
     <td>${pc(r.effect)}</td><td>${r.years_better} of ${r.years}</td></tr>`).join("");
   const untested = Object.values(A.untested || {}).map(t => `<li>${esc(t)}</li>`).join("");
-  const plan = T.plan ? `Stop ${T.plan.stop_mult}× ATR, target ${T.plan.target_r}× the risk, sell after ${T.plan.time_limit} days` : "";
+  const plan = T.plan ? `Stop ${T.plan.stop_mult}× ATR${T.plan.trailing ? " (trailing)" : ""}, ${T.plan.target_r ? `target ${T.plan.target_r}× the risk` : "no fixed target"}, sell after ${T.plan.time_limit} days` : "";
   const st = (s, name) => s && s.trades ? `<tr><td>${name}</td><td>${s.trades.toLocaleString()}</td><td>${Math.round(s.win_rate*100)}%</td><td>${pc(s.avg_win)}</td><td>${pc(s.avg_loss)}</td><td>${pc(s.vs_list)}</td></tr>` : "";
   return `
     <div class="ecard"><h4>Signal health</h4>
@@ -631,7 +669,8 @@ function researchCards(){
       <p class="etext"><b>In use: ${esc(plan)}.</b> ${T.adopted_new ? "Adopted because it beat the previous plan on the unseen trades." : "Kept: no other combination beat it on the unseen trades."}</p>
       <table class="etable"><tr><th>Unseen trades</th><th>Trades</th><th>Won</th><th>Avg win</th><th>Avg loss</th><th>vs list</th></tr>
         ${st(T.candidate_test, "Best on older years")}${st(T.current_test, "Previous plan")}</table>
-      <div class="ft">"vs list" = each trade's return minus what holding the whole list returned over the same days.</div></div>` : ""}`;
+      <div class="ft">"vs list" = each trade's return minus what holding the whole list returned over the same days.</div></div>` : ""}
+    ${labCard()}`;
 }
 
 function engineSection(){
@@ -707,15 +746,17 @@ function tradePlan(r){
   } else size = `Set your account size in <a href="#settings">Trade plan settings</a> to see how much to buy.`;
   return `<div class="plan">
     <div class="qh">Trade plan${r.signal === "🟡 Watch" ? " (if it turns into a buy)" : ""}</div>
+    ${r.buy_below ? `<div class="note">📍 Strong, but stretched. It passes every check below ${px(r, r.buy_below)}: consider a price alert there.</div>` : ""}
     <div class="pgrid">
-      <span>Buy up to</span><b>${px(r, entryMax)}</b>
+      <span>Buy up to</span><b>${px(r, r.buy_below ? Math.min(entryMax, r.buy_below) : entryMax)}</b>
       <span>Stop</span><b>${px(r, r.stop)} <small>(${r.stop_pct}%)</small></b>
-      <span>Target</span><b>${px(r, t1)} <small>(+${((t1 / r.close - 1) * 100).toFixed(1)}%)</small></b>
+      ${P.target_r ? `<span>Target</span><b>${px(r, t1)} <small>(+${((t1 / r.close - 1) * 100).toFixed(1)}%)</small></b>` : `<span>Target</span><b>None <small>(let it run; the stop follows the price up)</small></b>`}
+      ${P.trailing ? `<span>Stop type</span><b>Trailing <small>(rises with the highest close, never falls)</small></b>` : ""}
       <span>Time limit</span><b>${P.time_limit} trading days <small>(sell at the close if neither is hit)</small></b>
     </div>
     <div class="etext">${size}</div>
     ${PT.trades ? `<div class="etext">Tested on ${PT.trades.toLocaleString()} past trades it never trained on: won ${Math.round(PT.win_rate*100)}% of the time, average win ${sgn((PT.avg_win*100).toFixed(1))}%, average loss ${(PT.avg_loss*100).toFixed(1)}%, ${sgn((PT.vs_list*100).toFixed(2))}% per trade vs holding the whole list.</div>` : ""}
-    <div class="ft">Stop ${P.stop_mult}× ATR, target ${P.target_r}× what you risk, sell after ${P.time_limit} days: the combination that worked best in the trade plan test. Don't chase above the buy-up-to price.</div>
+    <div class="ft">Stop ${P.stop_mult}× ATR${P.trailing ? " (trailing)" : ""}, ${P.target_r ? `target ${P.target_r}× what you risk` : "no fixed target"}, sell after ${P.time_limit} days: the combination that did best in the trade plan test. Don't chase above the buy-up-to price.</div>
   </div>`;
 }
 
@@ -726,6 +767,85 @@ function settingsCard(){
     <div class="ft">Saved on this phone only. It never leaves your device or goes to GitHub. 1% means a trade that hits its stop costs you 1% of your account, so ten losses in a row still leave you with 90%. US prices are converted at £1 = $${meta.fx_gbpusd || "1.27"}.</div></div>`;
   const upd = () => { SET = {acct: parseFloat($("s-acct").value) || 0, risk: parseFloat($("s-risk").value) || 1}; saveSettings(SET); picks(); list(); };
   $("s-acct").onchange = upd; $("s-risk").onchange = upd;
+}
+
+// ---------- My portfolio (encrypted; unlocked on this device only) ----------
+const PF_KEY = "aiscan-pf-pass";
+const b64 = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
+async function decryptPortfolio(blob, pass){
+  const km = await crypto.subtle.importKey("raw", new TextEncoder().encode(pass), "PBKDF2", false, ["deriveKey"]);
+  const key = await crypto.subtle.deriveKey({name: "PBKDF2", salt: b64(blob.salt), iterations: blob.iter, hash: "SHA-256"},
+    km, {name: "AES-GCM", length: 256}, false, ["decrypt"]);
+  const plain = await crypto.subtle.decrypt({name: "AES-GCM", iv: b64(blob.iv)}, key, b64(blob.data));
+  return JSON.parse(new TextDecoder().decode(plain));
+}
+let PF_BLOB = null;
+async function portfolioSection(){
+  const el = $("portfolio");
+  if (!location.protocol.startsWith("http") || !window.crypto || !crypto.subtle) { el.innerHTML = ""; $("pfh").hidden = true; return; }
+  try {
+    const res = await fetch("portfolio.enc.json?" + Date.now(), {cache: "no-store"});
+    if (!res.ok) { $("pfh").hidden = true; return; }
+    PF_BLOB = await res.json();
+  } catch (e) { $("pfh").hidden = true; return; }
+  $("pfh").hidden = false;
+  let saved = ""; try { saved = localStorage.getItem(PF_KEY) || ""; } catch (e) {}
+  if (saved) { if (await tryUnlock(saved, false)) return; }
+  lockedView();
+}
+function lockedView(msg){
+  // A real sign-in form, so Chrome's password manager offers to save the passphrase and can
+  // fill it in with your fingerprint (Chrome: Password Manager > "Use biometric authentication").
+  $("portfolio").innerHTML = `<div class="ecard"><p class="etext">Your Trading 212 positions are stored encrypted. Enter your passphrase to see them on this device.</p>
+    <form id="pf-form" action="#" method="post" autocomplete="on">
+      <input type="text" name="username" autocomplete="username" value="AI Scanner portfolio" readonly tabindex="-1" aria-hidden="true"
+        style="position:absolute;width:1px;height:1px;opacity:0;pointer-events:none">
+      <div class="srow"><input id="pf-pass" name="password" type="password" autocomplete="current-password" placeholder="Passphrase" required>
+      <button id="pf-go" class="btn" type="submit">Unlock</button></div>
+    </form>
+    <label class="ft"><input id="pf-remember" type="checkbox"> Remember on this phone (only if your phone has a screen lock)</label>
+    <div class="ft">Tip: when Chrome offers to save the passphrase, say yes. With fingerprint filling turned on in Chrome's Password Manager settings, unlocking is then one touch.</div>
+    ${msg ? `<div class="note" style="margin-top:8px">${esc(msg)}</div>` : ""}</div>`;
+  $("pf-form").onsubmit = e => { e.preventDefault(); tryUnlock($("pf-pass").value, $("pf-remember").checked); };
+}
+async function tryUnlock(pass, remember){
+  try {
+    const pf = await decryptPortfolio(PF_BLOB, pass);
+    if (remember) { try { localStorage.setItem(PF_KEY, pass); } catch (e) {} }
+    renderPortfolio(pf); return true;
+  } catch (e) { lockedView("That passphrase didn't work."); return false; }
+}
+function renderPortfolio(pf){
+  const g = v => (v < 0 ? "−£" : "£") + Math.abs(Math.round(v)).toLocaleString();
+  const pc = (v, d = 1) => `${v >= 0 ? "+" : ""}${(v * 100).toFixed(d)}%`;
+  const icon = {exit: ["🔴", "Exit", "s-exit"], trim: ["🟡", "Trim", "s-watch"], add: ["🟢", "Add", "s-buy"], hold: ["⚪", "Hold", "s-none"]};
+  const cats = pf.categories.map(c => `<span>${esc(c.category)}</span><div class="wbar"><i style="width:${Math.min(100, c.weight * 100)}%"></i></div><span>${Math.round(c.weight * 100)}%</span>`).join("");
+  const hs = pf.holdings.map(h => {
+    const r = rows.find(x => x.ticker === h.ticker) || {currency: h.ticker.endsWith(".L") ? "GBp" : "USD"};
+    return `<div class="pfh-item">
+      <div class="pfh-top"><span class="tk" data-t="${esc(h.ticker)}">${esc(h.ticker)}</span><span class="pill ${icon[h.action][2]}">${icon[h.action][0]} ${icon[h.action][1]}</span></div>
+      <div class="qhead" style="font-size:14px;margin:4px 0">${esc(h.headline)}</div>
+      <div class="pgrid"><span>Value</span><b>${g(h.value)} <small>(${Math.round(h.weight * 100)}% of portfolio)</small></b>
+        <span>Profit/loss</span><b class="${h.pnl >= 0 ? "up" : "dn"}">${g(h.pnl)} <small>(${pc(h.pnl_pct)})</small></b>
+        ${h.stop ? `<span>Stop</span><b>${px(r, h.stop)} <small>(${h.stop_kind}, ${h.stop_gap >= 0 ? "already broken" : pc(h.stop_gap) + " away"})</small></b>` : ""}
+        ${h.signal ? `<span>Scanner signal</span><b>${esc(h.signal)}</b>` : ""}</div>
+      <ul class="tlist">${h.reasons.map(x => `<li>${esc(x)}</li>`).join("")}</ul></div>`;
+  }).join("");
+  $("portfolio").innerHTML = `<div class="ecard">
+      <div class="pgrid"><span>Total</span><b>${g(pf.total)}</b><span>Invested / cash</span><b>${g(pf.invested)} / ${g(pf.cash)}</b>
+      <span>Open profit/loss</span><b class="${pf.pnl >= 0 ? "up" : "dn"}">${g(pf.pnl)}</b>
+      <span>If every stop is hit</span><b>${g(-pf.risk_to_stops)} <small>(${pc(-pf.risk_pct)} of your account)</small></b></div>
+      ${pf.warnings.map(w => `<div class="note" style="margin-top:8px">⚠️ ${esc(w)}</div>`).join("")}
+      <h4 style="margin:12px 0 6px;font-size:12px;text-transform:uppercase;letter-spacing:.05em;color:var(--muted)">Where your money is</h4>
+      <div class="wgrid">${cats}</div>
+      <div class="ft">As of the evening scan on ${fmtDate(pf.date)}. Suggestions are discipline rules, not forecasts: the scanner hasn't shown it can pick winners within this list.
+      <a href="#" id="pf-lock">Lock</a></div></div>
+    <div class="pfh-list">${hs}</div>`;
+  $("pf-lock").onclick = e => { e.preventDefault(); try { localStorage.removeItem(PF_KEY); } catch (x) {} lockedView(); };
+  $("portfolio").querySelectorAll(".tk[data-t]").forEach(t => t.onclick = () => {
+    state.q = t.dataset.t; $("q").value = t.dataset.t; state.cat = ""; $("cat").value = ""; state.sig = ""; chips(); list(true);
+    $("allh").scrollIntoView({behavior: "smooth"});
+  });
 }
 
 // ---------- today in 30 seconds ----------
@@ -836,7 +956,7 @@ function controls(){
   });
 }
 
-header(); todayCard(); settingsCard(); changesSection(); picks(); chips(); best(); engineSection(); controls(); list(); loadLive();
+header(); todayCard(); settingsCard(); changesSection(); picks(); chips(); best(); engineSection(); controls(); list(); loadLive(); portfolioSection();
 if ("serviceWorker" in navigator && location.protocol === "https:") navigator.serviceWorker.register("sw.js");
 </script>
 </body>

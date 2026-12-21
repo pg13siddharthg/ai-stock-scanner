@@ -20,7 +20,7 @@ import pandas as pd
 
 import json
 
-from . import backtest, changes, engine, fundamental, market, report, research, scorecard, signals, technical
+from . import backtest, changes, engine, fundamental, market, portfolio, report, research, scorecard, signals, technical
 from .data import BENCHMARKS, parse_date
 
 logging.basicConfig(level=logging.INFO, format="%(levelname)s %(message)s")
@@ -47,6 +47,31 @@ def demo_scorecard() -> dict:
 
 def run(args) -> pd.DataFrame:
     universe = load_universe(args.universe)
+
+    # your Trading 212 positions (read-only). Holdings outside the list are scanned too,
+    # but kept out of every test so they can't bias the research.
+    t212_data, t212_error = None, ""
+    if args.demo:
+        from . import demo as _demo
+        t212_data = _demo.portfolio(universe["ticker"].tolist())
+    else:
+        try:
+            from . import t212
+            t212_data = t212.fetch()
+        except Exception as e:
+            t212_error = str(e)
+            log.error("Trading 212: %s", e)
+    extras = []
+    if t212_data:
+        known = set(universe["ticker"])
+        for p_ in t212_data["positions"]:
+            if p_["ticker"] and p_["ticker"] not in known:
+                extras.append(p_["ticker"])
+                universe = pd.concat([universe, pd.DataFrame([{
+                    "ticker": p_["ticker"], "company": p_["name"] or p_["ticker"], "category": "Your other holdings",
+                    "market": "UK" if p_["ticker"].endswith(".L") else "US", "ai_exposure": "", "in_scan": True}])],
+                    ignore_index=True)
+                known.add(p_["ticker"])
     tickers = universe["ticker"].tolist()
     log.info("Scanning %d stocks", len(tickers))
 
@@ -70,25 +95,28 @@ def run(args) -> pd.DataFrame:
     # 1. indicators and the five technical parts for every stock
     hists = {u["ticker"]: technical.score_history(prices[u["ticker"]], bench.get(u["market"]))
              for _, u in universe.iterrows() if u["ticker"] in prices}
+    core = {t: h for t, h in hists.items() if t not in extras}  # research uses the list only
 
     # 2. the learning engine: retrain about monthly, then score with its current weights
     model = engine.load()
     before = model.get("trained")
     first_10y = not model.get("audit")  # first run with 10 years of history: retrain on all of it
     if (engine.due(model, force=args.retrain or first_10y) and not args.demo) or (args.demo and args.retrain):
-        model = engine.retrain(hists, model)
+        model = engine.retrain(core, model)
     weights = model["weights"]
     for h in hists.values():
         h["tech_score"] = technical.combine(h, weights)
 
     # 3. test the scanner's own rules (monthly, alongside the engine) and check signal health (daily)
     cats = dict(zip(universe["ticker"], universe["category"]))
-    frame = research.build_frame(hists, weights, cats)
+    frame = research.build_frame(core, weights, cats)
     health = research.health(frame)
-    if model.get("trained") != before or not model.get("audit") or args.demo:
+    if model.get("trained") != before or not model.get("audit") or not model.get("lab") or args.demo:
         log.info("Testing the rules and the trade plan on history...")
-        model["audit"] = research.audit(frame, indexes, research.breadth_series(hists))
-        model["plan_test"] = research.plan_test(hists, frame, (model.get("plan_test") or {}).get("plan"))
+        model["audit"] = research.audit(frame, indexes, research.breadth_series(core))
+        model["plan_test"] = research.plan_test(core, frame, (model.get("plan_test") or {}).get("plan"))
+        model["lab"] = {"momentum": research.momentum_lab(core),
+                        "mood_timing": research.mood_timing_lab(core, indexes)}
         model["research_date"] = today.isoformat()
         if not args.demo:
             engine.save(model)
@@ -178,7 +206,8 @@ def run(args) -> pd.DataFrame:
         "scorecard": card,
         "mood": mood, "fx_gbpusd": fx_gbpusd, "health": health, "max_picks": max_picks,
         "pause_reason": pause_reason, "rules": rules, "plan": plan,
-        "audit": model.get("audit"), "plan_test": model.get("plan_test"),
+        "audit": model.get("audit"), "plan_test": model.get("plan_test"), "lab": model.get("lab"),
+        "research_date": model.get("research_date"),
         "changes": diff,
         "peer_medians": medians,
         "run_date": today.isoformat(), "demo": args.demo, "scanned": len(df),
@@ -197,6 +226,19 @@ def run(args) -> pd.DataFrame:
 
     # holdings come from a GitHub secret, so they only ever appear in your private alert
     holdings = parse_holdings(os.environ.get("HOLDINGS", ""))
+    pf_lines = None
+    if t212_data:
+        pf = portfolio.manage(t212_data, df, hists, plan, today)
+        pf_lines = portfolio.alert_lines(pf)
+        passphrase = os.environ.get("PORTFOLIO_PASSPHRASE", "") or ("demo" if args.demo else "")
+        if passphrase:
+            Path("docs/portfolio.enc.json").write_text(json.dumps(portfolio.encrypt(pf, passphrase)))
+        else:
+            log.warning("No PORTFOLIO_PASSPHRASE set: portfolio shown in alerts only, not on the dashboard")
+    elif t212_error:
+        pf_lines = ["📌 YOUR PORTFOLIO", f"⚠️ Couldn't read Trading 212: {t212_error}"]
+    if pf_lines:
+        holdings = {"_lines": pf_lines}
     weekly = args.weekly or today.weekday() == 4  # Friday evening: weekly wrap
     topic = os.environ.get("NTFY_TOPIC")
     if topic and not args.no_alert:

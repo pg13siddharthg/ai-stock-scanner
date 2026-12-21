@@ -86,9 +86,16 @@ def apply_quality_gate(df: pd.DataFrame, max_picks: int = MAX_TOP_PICKS, rules: 
     df["checks"] = [quality_checks(r, rules) for r in df.to_dict("records")]
     passed = df["checks"].map(lambda cs: all(c["ok"] is not False for c in cs))
     failed_buy = (df["signal"] == BUY) & ~passed
-    df.loc[failed_buy, "signal"] = WATCH
     df["gate_note"] = ""
     df.loc[failed_buy, "gate_note"] = "Buy setup on the grid, but failed a quality check"
+    # Option 3: if the ONLY thing stopping a buy is being stretched, say what price would fix it
+    STRETCH = "Not stretched (within 10% of its 20-day average)"
+    only_stretch = df["checks"].map(lambda cs: [c["label"] for c in cs if c["ok"] is False] == [STRETCH])
+    near = failed_buy & only_stretch
+    df["buy_below"] = None
+    df.loc[near, "buy_below"] = (df.loc[near, "sma20"] * 1.10).round(2)
+    df.loc[near, "gate_note"] = [f"Strong, but stretched: it passes every check below {b:g}" for b in df.loc[near, "buy_below"]]
+    df.loc[failed_buy, "signal"] = WATCH
     df["top_pick"] = False
     chosen, per_cat = [], {}
     for i, r in df[df["signal"] == BUY].sort_values("composite", ascending=False).iterrows():

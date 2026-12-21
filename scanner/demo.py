@@ -83,3 +83,24 @@ def get_fundamentals(tickers: list[str]) -> dict[str, dict]:
             f["next_earnings"] = (date.today() + timedelta(days=int(rng.integers(1, 7)))).isoformat()
         out[t] = f
     return out
+
+
+def portfolio(tickers: list[str]) -> dict:
+    """A made-up Trading 212 portfolio, for previewing the My portfolio tab (passphrase: demo)."""
+    prices = get_prices(tickers)
+    rng = np.random.default_rng(42)
+    picks = [tickers[i] for i in (0, 4, 11, 21, 37)] + ["INTC"]
+    out = []
+    for t in picks:
+        df = prices[t] if t in prices else _series(zlib.crc32(t.encode()))
+        days_ago = int(rng.integers(8, 90))
+        avg = float(df["Close"].iloc[-days_ago - 1])
+        cur = float(df["Close"].iloc[-1])
+        qty = round(float(rng.uniform(2, 40)), 2)
+        fx = 100 if t.endswith(".L") else 1.27
+        cost, value = qty * avg / fx, qty * cur / fx
+        out.append({"t212": t, "ticker": t, "name": t, "currency": "GBX" if t.endswith(".L") else "USD",
+                    "quantity": qty, "avg_price": round(avg, 2), "price": round(cur, 2),
+                    "opened": str(df.index[-days_ago - 1].date()), "value": round(value, 2),
+                    "cost": round(cost, 2), "pnl": round(value - cost, 2), "account_ccy": "GBP"})
+    return {"positions": out, "summary": {"cash": {"free": 1500.0}, "totalValue": None}}

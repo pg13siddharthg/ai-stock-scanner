@@ -87,7 +87,10 @@ def alert_text(df: pd.DataFrame, meta: dict, holdings: dict | None = None) -> tu
         lines.append(f"{icon} CHART SIGNALS: {hl['line']} (last 3 months: {hl['edge'] * 100:+.2f}% per 10 days vs the average stock)")
     if mood or hl:
         lines.append("")
-    if holdings:
+    if holdings and "_lines" in holdings:
+        lines += holdings["_lines"]
+        lines.append("")
+    elif holdings:
         lines += holdings_lines(df, holdings)
         lines.append("")
     if (meta.get("changes") or {}).get("previous"):
@@ -110,6 +113,10 @@ def alert_text(df: pd.DataFrame, meta: dict, holdings: dict | None = None) -> tu
             lines.append("No stock passed every check today. No trade is better than a weak one.")
     if len(buys):
         lines.append("🟢 Other buy setups: " + ", ".join(buys["ticker"].head(6)))
+    near = df[df["buy_below"].notna()] if "buy_below" in df else df.iloc[0:0]
+    if len(near):
+        lines.append("📍 Strong but stretched, buy below: " + ", ".join(
+            f"{r.ticker} < {r.buy_below:g}{'p' if r.currency == 'GBp' else ''}" for r in near.head(6).itertuples()))
     if len(tight):
         lines.append("🟡 Tight-stop trades: " + ", ".join(tight["ticker"].head(6)))
     if len(earn):
