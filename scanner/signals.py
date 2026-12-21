@@ -67,7 +67,10 @@ def quality_checks(r: dict) -> list[dict]:
     ]
 
 
-def apply_quality_gate(df: pd.DataFrame) -> pd.DataFrame:
+MAX_PER_CATEGORY = 2  # stops five picks being one bet (e.g. five chip stocks)
+
+
+def apply_quality_gate(df: pd.DataFrame, max_picks: int = MAX_TOP_PICKS) -> pd.DataFrame:
     """A buy setup that fails any check drops to Watch. The best few that pass are top picks."""
     df = df.copy()
     df["checks"] = [quality_checks(r) for r in df.to_dict("records")]
@@ -77,8 +80,18 @@ def apply_quality_gate(df: pd.DataFrame) -> pd.DataFrame:
     df["gate_note"] = ""
     df.loc[failed_buy, "gate_note"] = "Buy setup on the grid, but failed a quality check"
     df["top_pick"] = False
-    picks = df[df["signal"] == BUY].sort_values("composite", ascending=False).head(MAX_TOP_PICKS)
-    df.loc[picks.index, "top_pick"] = True
+    chosen, per_cat = [], {}
+    for i, r in df[df["signal"] == BUY].sort_values("composite", ascending=False).iterrows():
+        if len(chosen) >= max_picks:
+            break
+        if per_cat.get(r["category"], 0) >= MAX_PER_CATEGORY:
+            df.at[i, "gate_note"] = f"Passed every check, but its category already has {MAX_PER_CATEGORY} top picks"
+            continue
+        per_cat[r["category"]] = per_cat.get(r["category"], 0) + 1
+        chosen.append(i)
+    df.loc[chosen, "top_pick"] = True
+    if max_picks == 0:
+        df.loc[df["signal"] == BUY, "gate_note"] = "Passed every check, but top picks are paused while the market is risk-off"
     return df
 
 

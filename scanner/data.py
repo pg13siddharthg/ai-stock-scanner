@@ -228,10 +228,28 @@ def get_fundamentals(tickers: list[str], force: bool = False) -> dict[str, dict]
         if stale or passed:
             log.info("fundamentals %d/%d: %s", i + 1, len(tickers), t)
             cache[t] = fetch_fundamentals(t)
+            snapshot(t, cache[t])
             time.sleep(0.5)  # be gentle with Yahoo
     CACHE_PATH.parent.mkdir(exist_ok=True)
     CACHE_PATH.write_text(json.dumps(cache, indent=1, default=str))
     return {t: cache.get(t, {}) for t in tickers}
+
+
+SNAPSHOT_PATH = Path("data/fundamentals_history.csv")
+SNAPSHOT_KEYS = ["eps_rev_up30", "eps_rev_down30", "eps_trend_change_pct", "last_surprise_pct",
+                 "upgrades30", "downgrades30", "target_upside_pct", "insider_net_pct_6m"]
+SNAPSHOT_PROFILE = ["forwardPE", "revenueGrowth", "earningsGrowth", "operatingMargins",
+                    "recommendationMean", "targetMeanPrice", "eps_growth_next_year", "rev_growth_next_year"]
+
+
+def snapshot(ticker: str, f: dict) -> None:
+    """Keep every weekly fundamentals reading. Free data has no history of analyst estimates,
+    so this file builds our own; in a few months the learning engine can test the fundamentals too."""
+    row = {"date": f.get("fetched"), "ticker": ticker, **{k: f.get(k) for k in SNAPSHOT_KEYS},
+           **{k: (f.get("profile") or {}).get(k) for k in SNAPSHOT_PROFILE}}
+    SNAPSHOT_PATH.parent.mkdir(exist_ok=True)
+    new = not SNAPSHOT_PATH.exists()
+    pd.DataFrame([row]).to_csv(SNAPSHOT_PATH, mode="a", header=new, index=False)
 
 
 def parse_date(s) -> date | None:

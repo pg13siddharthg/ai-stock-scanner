@@ -1,0 +1,150 @@
+"""The hourly watch: a light check during market hours, between the full evening scans.
+
+It does NOT re-score anything. Scores are built on daily closing prices (and that's what the
+learning engine tested), so re-scoring on a half-finished day would make signals flicker.
+Instead, every hour it checks for events worth knowing about right away:
+
+  🛑 a holding or top pick has hit its stop
+  ↘️ a holding has fallen below its 20-day average
+  📉📈 a holding or top pick has moved 4%+ today
+  ⚡ any stock in the list has moved 8%+ today
+  🌧️ the Nasdaq-100 is down 2%+ today
+
+Each event is sent once per day. It also writes docs/live.json, so the dashboard shows prices
+from the last hour. Yahoo's free prices can be up to ~15 minutes late, and GitHub may start
+runs late, so treat this as an early warning. Stop-loss orders at your broker are the real
+protection.
+
+    python -m scanner.watch            # real prices
+    python -m scanner.watch --demo     # made-up prices, no alert sent
+"""
+import argparse
+import json
+import logging
+import os
+from datetime import datetime, timezone
+from pathlib import Path
+
+import pandas as pd
+import requests
+
+from .main import parse_holdings
+
+logging.basicConfig(level=logging.INFO, format="%(levelname)s %(message)s")
+log = logging.getLogger("watch")
+
+LATEST = Path("data/latest.json")
+STATE = Path("data/watch_state.json")
+LIVE = Path("docs/live.json")
+MOVE_WATCHED, MOVE_ANY, MARKET_DROP = 4.0, 8.0, -2.0
+
+
+def live_prices(tickers: list[str]) -> dict[str, float]:
+    """Latest traded price for each ticker, from today's 15-minute bars."""
+    import yfinance as yf
+
+    raw = yf.download(tickers, period="2d", interval="15m", group_by="ticker",
+                      auto_adjust=True, threads=True, progress=False)
+    out = {}
+    for t in tickers:
+        try:
+            s = (raw[t] if isinstance(raw.columns, pd.MultiIndex) else raw)["Close"].dropna()
+            if len(s):
+                out[t] = float(s.iloc[-1])
+        except (KeyError, TypeError):
+            pass
+    return out
+
+
+def check(latest: dict, prices: dict[str, float], holdings: dict, qqq_prev: float | None) -> list[dict]:
+    stocks = latest["stocks"]
+    picks = {t for t, v in stocks.items() if v.get("top_pick")}
+    watched = set(holdings) | picks
+    events = []
+    for t, p in prices.items():
+        s = stocks.get(t)
+        if not s:
+            continue
+        p = round(p, 2)
+        move = (p / s["close"] - 1) * 100
+        who = "your holding" if t in holdings else "top pick" if t in picks else None
+        if who and p <= s["stop"]:
+            events.append({"key": f"{t}:stop", "text": f"🛑 {t} ({who}) hit its stop {s['stop']:g}: now {p:g} ({move:+.1f}% today)"})
+        elif t in holdings and p < s["sma20"] <= s["close"]:
+            events.append({"key": f"{t}:sma20", "text": f"↘️ {t} (your holding) fell below its 20-day average {s['sma20']:g}: now {p:g}"})
+        if who and abs(move) >= MOVE_WATCHED:
+            events.append({"key": f"{t}:move{'up' if move > 0 else 'down'}",
+                           "text": f"{'📈' if move > 0 else '📉'} {t} ({who}) {move:+.1f}% today, at {p:g}"})
+        elif not who and abs(move) >= MOVE_ANY:
+            events.append({"key": f"{t}:big", "text": f"⚡ {t} {move:+.1f}% today, at {p:g}"})
+    q = prices.get("QQQ")
+    if q and qqq_prev:
+        qm = (q / qqq_prev - 1) * 100
+        if qm <= MARKET_DROP:
+            events.append({"key": "market:drop", "text": f"🌧️ Nasdaq-100 {qm:+.1f}% today: the market is selling off. Check your stops."})
+    return events
+
+
+def run(args):
+    if not LATEST.exists():
+        log.info("No daily scan yet (data/latest.json missing): nothing to watch")
+        return
+    latest = json.loads(LATEST.read_text())
+    holdings = parse_holdings(os.environ.get("HOLDINGS", ""))
+    tickers = sorted(set(latest["stocks"]) | {"QQQ"})
+
+    if args.demo:
+        import numpy as np
+        rng = np.random.default_rng(0)
+        prices = {t: v["close"] * (1 + rng.normal(0, 0.03)) for t, v in latest["stocks"].items()}
+        prices["QQQ"], qqq_prev = 97.0, 100.0
+    else:
+        prices = live_prices(tickers)
+        qqq_prev = latest.get("qqq_close")
+        if qqq_prev is None:
+            from .data import get_prices
+            q = get_prices(["QQQ"], period="3mo").get("QQQ")
+            qqq_prev = float(q["Close"].iloc[-2]) if q is not None and len(q) > 1 else None
+
+    now = datetime.now(timezone.utc)
+    LIVE.parent.mkdir(exist_ok=True)
+    LIVE.write_text(json.dumps({
+        "updated": now.isoformat(timespec="minutes"), "scan_date": latest["date"],
+        "prices": {t: {"p": round(p, 2), "chg": round((p / latest["stocks"][t]["close"] - 1) * 100, 2)}
+                   for t, p in prices.items() if t in latest["stocks"]},
+    }))
+
+    events = check(latest, prices, holdings, qqq_prev)
+    today = now.date().isoformat()
+    state = json.loads(STATE.read_text()) if STATE.exists() else {}
+    sent = set(state.get(today, []))
+    new = [e for e in events if e["key"] not in sent]
+    STATE.write_text(json.dumps({today: sorted(sent | {e["key"] for e in new})}))
+    log.info("%d events, %d new", len(events), len(new))
+    if not new:
+        return
+    body = "\n".join(e["text"] for e in new)
+    topic = os.environ.get("NTFY_TOPIC")
+    if args.demo or not topic:
+        print(body)
+        return
+    headers = {"Title": f"Intraday: {len(new)} alert{'s' if len(new) != 1 else ''}",
+               "Tags": "rotating_light",
+               "Priority": "high" if any(":stop" in e["key"] for e in new) else "default"}
+    if os.environ.get("DASHBOARD_URL"):
+        headers["Click"] = os.environ["DASHBOARD_URL"]
+    try:
+        requests.post(f"https://ntfy.sh/{topic}", data=body.encode("utf-8"), headers=headers,
+                      timeout=20).raise_for_status()
+    except requests.RequestException as e:
+        log.error("ntfy alert failed: %s", e)
+
+
+def main():
+    p = argparse.ArgumentParser(description="Hourly watch between daily scans")
+    p.add_argument("--demo", action="store_true")
+    run(p.parse_args())
+
+
+if __name__ == "__main__":
+    main()

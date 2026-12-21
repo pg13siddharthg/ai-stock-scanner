@@ -18,7 +18,9 @@ from pathlib import Path
 
 import pandas as pd
 
-from . import backtest, changes, engine, fundamental, report, scorecard, signals, technical
+import json
+
+from . import backtest, changes, engine, fundamental, market, report, scorecard, signals, technical
 from .data import BENCHMARKS, parse_date
 
 logging.basicConfig(level=logging.INFO, format="%(levelname)s %(message)s")
@@ -53,11 +55,15 @@ def run(args) -> pd.DataFrame:
         prices = demo.get_prices(tickers)
         bench = {m: demo.get_benchmark(b) for m, b in BENCHMARKS.items()}
         funds = demo.get_fundamentals(tickers)
+        indexes = {s: demo.get_benchmark(s) for s in market.MOOD_INDEX}
+        indexes["^VIX"] = indexes["^VIX"] * 0 + 16.5
+        indexes["GBPUSD=X"] = indexes["GBPUSD=X"] * 0 + 1.27
     else:
         from . import data
         prices = data.get_prices(tickers)
-        bp = data.get_prices(list(BENCHMARKS.values()))
+        bp = data.get_prices(sorted(set(BENCHMARKS.values()) | set(market.MOOD_INDEX)))
         bench = {m: bp[b]["Close"] for m, b in BENCHMARKS.items() if b in bp}
+        indexes = {sym: df_["Close"] for sym, df_ in bp.items()}
         funds = data.get_fundamentals(list(prices), force=args.refresh_fundamentals)
 
     today = date.today()
@@ -74,6 +80,11 @@ def run(args) -> pd.DataFrame:
     weights = model["weights"]
     for h in hists.values():
         h["tech_score"] = technical.combine(h, weights)
+
+    mood = market.read(indexes, hists)
+    fx = indexes.get("GBPUSD=X")
+    fx_gbpusd = round(float(fx.dropna().iloc[-1]), 4) if fx is not None and len(fx.dropna()) else 1.27
+    log.info("Market mood: %s (%+d)", mood["state"], mood["score"])
 
     rows, skipped = [], [t for t in tickers if t not in prices]
     for _, u in universe.iterrows():
@@ -97,7 +108,9 @@ def run(args) -> pd.DataFrame:
             "market": u["market"], "ai_exposure": u.get("ai_exposure", ""),
             "currency": "GBp" if u["market"] == "UK" else "USD",
             "close": round(close, 2), "chg_1d": round((close / prev - 1) * 100, 2),
+            "chg_5d": round(float(hist["Close"].pct_change(5).iloc[-1]) * 100, 1),
             "chg_20d": round(float(hist["Close"].pct_change(20).iloc[-1]) * 100, 1),
+            "atr": round(float(last["atr"]), 2),
             "fund_score": fund_score, "fund_inputs": fund_found,
             "tech_score": tech_score,
             "composite": signals.composite(fund_score, tech_score),
@@ -122,7 +135,7 @@ def run(args) -> pd.DataFrame:
             "last_bar": hist.index[-1].date().isoformat(),
         })
 
-    df = signals.add_ranks(signals.apply_quality_gate(pd.DataFrame(rows)))
+    df = signals.add_ranks(signals.apply_quality_gate(pd.DataFrame(rows), mood["max_picks"]))
     df = df.sort_values(["rank_overall", "ticker"]).reset_index(drop=True)
     # category medians, so each stock's valuation and growth can be compared with its peers
     peer_keys = ["forwardPE", "priceToSalesTrailing12Months", "revenueGrowth",
@@ -142,6 +155,7 @@ def run(args) -> pd.DataFrame:
         "engine": {k: model.get(k) for k in ("version", "weights", "trained", "promoted_on",
                                                "last_check", "history")},
         "scorecard": card,
+        "mood": mood, "fx_gbpusd": fx_gbpusd,
         "changes": diff,
         "peer_medians": medians,
         "run_date": today.isoformat(), "demo": args.demo, "scanned": len(df),
@@ -154,13 +168,49 @@ def run(args) -> pd.DataFrame:
     Path("docs").mkdir(exist_ok=True)
     report.write_dashboard(df, meta, "docs/index.html")
     report.write_results_csv(df, "docs/results.csv", today)
+    if not args.demo:
+        q = indexes.get("QQQ")
+        write_latest(df, mood, today, float(q.dropna().iloc[-1]) if q is not None and len(q.dropna()) else None)
+
+    # holdings come from a GitHub secret, so they only ever appear in your private alert
+    holdings = parse_holdings(os.environ.get("HOLDINGS", ""))
+    weekly = args.weekly or today.weekday() == 4  # Friday evening: weekly wrap
     topic = os.environ.get("NTFY_TOPIC")
     if topic and not args.no_alert:
-        report.send_ntfy(df, meta, topic)
+        report.send_ntfy(df, meta, topic, holdings)
+        if weekly:
+            report.send_text(topic, *report.weekly_text(df, meta, "data/history.csv"), meta)
     else:
         log.info("Alert not sent (no NTFY_TOPIC set, or --no-alert)")
-        print(report.alert_text(df, meta)[1])
+        print(report.alert_text(df, meta, holdings)[1])
+        if weekly:
+            print("\n----- weekly wrap -----\n" + "\n".join(report.weekly_text(df, meta, "data/history.csv")))
     return df
+
+
+def parse_holdings(raw: str) -> dict:
+    """'NVDA@120.5, MU, REL.L@2450' -> {'NVDA': 120.5, 'MU': None, 'REL.L': 2450.0}"""
+    out = {}
+    for part in raw.replace(";", ",").replace("\n", ",").split(","):
+        part = part.strip().upper()
+        if not part:
+            continue
+        t, _, entry = part.partition("@")
+        try:
+            out[t.strip()] = float(entry) if entry.strip() else None
+        except ValueError:
+            out[t.strip()] = None
+    return out
+
+
+def write_latest(df: pd.DataFrame, mood: dict, today: date, qqq_close: float | None) -> None:
+    """What the hourly watch needs: each stock's last close, stop, 20-day average and signal."""
+    stocks = {r.ticker: {"close": r.close, "stop": r.stop, "sma20": r.sma20, "signal": r.signal,
+                         "top_pick": bool(r.top_pick), "currency": r.currency}
+              for r in df.itertuples()}
+    Path("data").mkdir(exist_ok=True)
+    Path("data/latest.json").write_text(json.dumps(
+        {"date": today.isoformat(), "mood": mood["state"], "qqq_close": qqq_close, "stocks": stocks}, indent=0))
 
 
 def main():
@@ -169,6 +219,7 @@ def main():
     p.add_argument("--no-alert", action="store_true", help="do not send the phone alert")
     p.add_argument("--refresh-fundamentals", action="store_true", help="ignore the weekly cache")
     p.add_argument("--retrain", action="store_true", help="retrain the learning engine now")
+    p.add_argument("--weekly", action="store_true", help="also send the weekly wrap (normally Fridays)")
     p.add_argument("--universe", default="universe.csv")
     run(p.parse_args())
 

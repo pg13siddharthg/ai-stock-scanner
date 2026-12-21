@@ -116,6 +116,22 @@ footer{margin-top:30px;color:var(--muted);font-size:12.5px;line-height:1.6}
 .fbar{display:flex;align-items:center;justify-content:space-between;gap:10px;background:var(--card);border:1px solid var(--blue);border-radius:10px;padding:8px 12px;margin-bottom:10px;font-size:14px}
 .fbar button{font:inherit;font-size:13px;border:1px solid var(--line);background:var(--soft);color:var(--ink);border-radius:8px;padding:5px 10px;cursor:pointer}
 .gloss p{font-size:13.5px;line-height:1.55;margin:0 0 10px}.gloss p:last-child{margin:0}
+.tcard{background:var(--card);border:1px solid var(--line);border-left:4px solid var(--muted);border-radius:12px;padding:14px;margin-top:16px}
+.tcard.mood-risk-on{border-left-color:var(--green)}.tcard.mood-neutral{border-left-color:var(--amber)}.tcard.mood-risk-off{border-left-color:var(--red)}
+.tcard .qh{font-size:12px;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);font-weight:600}
+.tmood{font-weight:600;font-size:15px;margin:6px 0}
+.tlist{margin:6px 0;padding-left:18px;font-size:14px}
+.taction{font-size:14.5px;font-weight:600;margin:8px 0 4px}
+.plan{background:var(--soft);border:1px solid var(--line);border-radius:10px;padding:10px 12px;margin:10px 0}
+.pick .plan{margin-bottom:0}
+.plan .qh{font-size:12px;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);font-weight:600;margin-bottom:6px}
+.pgrid{display:grid;grid-template-columns:auto 1fr;gap:3px 14px;font-size:14px}
+.pgrid span{color:var(--muted)}.pgrid small{color:var(--muted);font-weight:400}
+.srow{display:flex;flex-wrap:wrap;gap:12px;margin-bottom:8px}
+.srow label{display:flex;flex-direction:column;gap:4px;font-size:13px;color:var(--muted)}
+.srow input,.srow select{font:inherit;font-size:15px;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--ink);width:170px}
+.livechip{font-size:11px;font-weight:600;margin-left:6px;vertical-align:2px}
+@media (min-width:721px){.livechip{display:none}}
 .chlist{list-style:none;margin:0 0 6px;padding:0;font-size:14px}
 .chlist li{display:grid;grid-template-columns:26px 1fr;padding:6px 0;border-bottom:1px solid var(--line);cursor:pointer}
 .chlist li:last-child{border-bottom:0}
@@ -150,6 +166,8 @@ svg.qbars{width:100%;height:120px;display:block}
     <div id="demo"></div>
   </header>
 
+  <div id="today"></div>
+
   <h2>🆕 What changed</h2>
   <div id="changes"></div>
 
@@ -179,6 +197,9 @@ svg.qbars{width:100%;height:120px;display:block}
     </select>
   </div>
   <div class="list" id="list"></div>
+
+  <h2 id="settingsh">⚙️ Trade plan settings</h2>
+  <div id="settings"></div>
 
   <h2>Indicators in plain English</h2>
   <div class="ecard gloss">
@@ -524,6 +545,7 @@ function signalTab(r){
   const bt = r.bt_cases ? `${r.bt_win}% up after 5 days, avg ${sgn(r.bt_avg)}% (${r.bt_cases} past ${r.bt_bucket} days; any day: ${r.bt_base}%)` : "not enough history";
   const checks = (r.checks || []).map(c => `<li>${mark(c.ok)}<span>${esc(c.label)}</span><span class="d">${esc(c.detail)}</span></li>`).join("");
   return `
+    ${tradePlan(r)}
     ${techRead(r)}
     <h4 style="margin:0 0 6px;font-size:12px;text-transform:uppercase;letter-spacing:.05em;color:var(--muted)">Top-pick checklist</h4>
     <ul class="checks">${checks}</ul>
@@ -549,8 +571,10 @@ function item(r){
   <div class="item" data-t="${esc(r.ticker)}">
     <div class="main">
       <div class="rank">${r.rank_overall}</div>
-      <div class="name"><div class="tk">${r.top_pick ? `<span class="star">★</span>` : ""}${esc(r.ticker)}<span class="mk">${r.market}</span>${r.change && CHG[r.change] ? `<span class="chg">${CHG[r.change][0]} ${CHG[r.change][1]}</span>` : ""}</div><div class="co">${esc(r.company)} · ${esc(r.category)}</div></div>
-      <div class="price">${px(r, r.close)}<br><span class="${r.chg_1d >= 0 ? "up" : "dn"}">${sgn(r.chg_1d)}%</span></div>
+      <div class="name"><div class="tk">${r.top_pick ? `<span class="star">★</span>` : ""}${esc(r.ticker)}<span class="mk">${r.market}</span>${LIVE && LIVE.prices[r.ticker] ? `<span class="livechip ${LIVE.prices[r.ticker].chg >= 0 ? "up" : "dn"}">${sgn(LIVE.prices[r.ticker].chg)}% live</span>` : ""}${r.change && CHG[r.change] ? `<span class="chg">${CHG[r.change][0]} ${CHG[r.change][1]}</span>` : ""}</div><div class="co">${esc(r.company)} · ${esc(r.category)}</div></div>
+      <div class="price">${LIVE && LIVE.prices[r.ticker]
+        ? `${px(r, LIVE.prices[r.ticker].p)}<br><span class="${LIVE.prices[r.ticker].chg >= 0 ? "up" : "dn"}">${sgn(LIVE.prices[r.ticker].chg)}%</span> <span class="ft">live</span>`
+        : `${px(r, r.close)}<br><span class="${r.chg_1d >= 0 ? "up" : "dn"}">${sgn(r.chg_1d)}%</span>`}</div>
       <div class="comp"><span class="num">${sgn(r.composite)} <span class="ft ftm">Fund ${sgn(r.fund_score)} · Tech ${sgn(r.tech_score)} · #${r.rank_category} in category</span></span>${compBar(r.composite)}</div>
       <div class="sig">${pill(r.signal)}<span class="ft">Fund ${sgn(r.fund_score)} · Tech ${sgn(r.tech_score)} · #${r.rank_category} in category</span></div>
     </div>
@@ -608,6 +632,92 @@ function engineSection(){
     <div class="ecard"><h4>Fundamentals</h4><p class="etext">${fund}</p></div>`;
 }
 
+// ---------- settings (kept on this device only) ----------
+const SETTINGS_KEY = "aiscan-settings";
+function loadSettings(){ try { return JSON.parse(localStorage.getItem(SETTINGS_KEY)) || {}; } catch (e) { return {}; } }
+function saveSettings(s){ try { localStorage.setItem(SETTINGS_KEY, JSON.stringify(s)); } catch (e) {} }
+let SET = loadSettings();
+let LIVE = null;
+
+const toGBP = (r, v) => r.currency === "GBp" ? v / 100 : v / (meta.fx_gbpusd || 1.27);
+const gbp = v => "£" + Math.round(v).toLocaleString();
+
+function tradePlan(r){
+  const buyish = ["🟢 Buy setup", "🟡 Tight-stop trade", "🟡 Watch"].includes(r.signal) || r.top_pick;
+  if (!buyish || !r.atr) return "";
+  const entryMax = r.close + 0.25 * r.atr, risk = r.close - r.stop;
+  const t1 = r.close + 2 * risk, t2 = r.close + 3 * risk;
+  let size;
+  if (SET.acct > 0) {
+    const riskBudget = SET.acct * (SET.risk || 1) / 100, perShare = toGBP(r, risk), price = toGBP(r, r.close);
+    let shares = Math.floor(riskBudget / perShare), capped = false;
+    if (shares * price > SET.acct * 0.25) { shares = Math.floor(SET.acct * 0.25 / price); capped = true; }
+    size = shares > 0
+      ? `<b>${shares} share${shares === 1 ? "" : "s"}</b> ≈ ${gbp(shares * price)}, risking ${gbp(shares * perShare)} if the stop is hit${capped ? " (capped at 25% of your account)" : ""}. Fractional shares work too: the £ amounts are what matter.`
+      : `Even one share risks more than ${gbp(riskBudget)}: use fractional shares, about ${gbp(riskBudget / perShare * price)} worth.`;
+  } else size = `Set your account size in <a href="#settings">Trade plan settings</a> to see how much to buy.`;
+  return `<div class="plan">
+    <div class="qh">Trade plan${r.signal === "🟡 Watch" ? " (if it turns into a buy)" : ""}</div>
+    <div class="pgrid">
+      <span>Buy up to</span><b>${px(r, entryMax)}</b>
+      <span>Stop</span><b>${px(r, r.stop)} <small>(${r.stop_pct}%)</small></b>
+      <span>Target 1</span><b>${px(r, t1)} <small>(+${((t1 / r.close - 1) * 100).toFixed(1)}%)</small></b>
+      <span>Target 2</span><b>${px(r, t2)} <small>(+${((t2 / r.close - 1) * 100).toFixed(1)}%)</small></b>
+    </div>
+    <div class="etext">${size}</div>
+    <div class="ft">Don't chase above the buy-up-to price. Targets are 2× and 3× what you risk: take some profit at target 1 and move the stop up to your buy price.</div>
+  </div>`;
+}
+
+function settingsCard(){
+  $("settings").innerHTML = `<div class="ecard">
+    <div class="srow"><label>Account size (£)<input id="s-acct" type="number" inputmode="decimal" min="0" step="100" value="${SET.acct || ""}" placeholder="e.g. 10000"></label>
+    <label>Risk per trade<select id="s-risk">${[0.5, 1, 1.5, 2].map(v => `<option value="${v}" ${(SET.risk || 1) == v ? "selected" : ""}>${v}% of account</option>`).join("")}</select></label></div>
+    <div class="ft">Saved on this phone only. It never leaves your device or goes to GitHub. 1% means a trade that hits its stop costs you 1% of your account, so ten losses in a row still leave you with 90%. US prices are converted at £1 = $${meta.fx_gbpusd || "1.27"}.</div></div>`;
+  const upd = () => { SET = {acct: parseFloat($("s-acct").value) || 0, risk: parseFloat($("s-risk").value) || 1}; saveSettings(SET); picks(); list(); };
+  $("s-acct").onchange = upd; $("s-risk").onchange = upd;
+}
+
+// ---------- today in 30 seconds ----------
+function todayCard(){
+  const m = meta.mood || {}, icon = {"risk-on":"☀️", "neutral":"⛅", "risk-off":"🌧️"}[m.state] || "";
+  const tops = rows.filter(r => r.top_pick).map(r => r.ticker);
+  const ch = (meta.changes || {}).items || [];
+  const earn = rows.filter(r => r.signal.startsWith("⚠")).map(r => r.ticker);
+  let action;
+  if (m.state === "risk-off") action = "No new buys while the market is risk-off. Check the stops on anything you hold.";
+  else if (tops.length) action = `Look at ${tops.slice(0,3).join(", ")}${tops.length > 3 ? ` and ${tops.length - 3} more` : ""}: each has a trade plan below.`;
+  else action = "Nothing to do today. No stock passed every check, and that's fine.";
+  const checks = (m.checks || []).map(c => `<li>${mark(c.ok)}<span>${esc(c.label)}</span><span class="d">${esc(c.detail)}</span></li>`).join("");
+  $("today").innerHTML = `<div class="tcard mood-${m.state || "none"}">
+    <div class="qh">Today in 30 seconds</div>
+    <div class="tmood">${icon} ${esc(m.line || "")}</div>
+    <ul class="tlist">
+      <li><b>${tops.length}</b> top pick${tops.length === 1 ? "" : "s"}${tops.length ? ": " + tops.join(", ") : ""}</li>
+      <li><b>${ch.length}</b> change${ch.length === 1 ? "" : "s"} since the last scan</li>
+      ${earn.length ? `<li><b>${earn.length}</b> reporting within a week: ${earn.join(", ")}</li>` : ""}
+    </ul>
+    <div class="taction">👉 ${esc(action)}</div>
+    ${checks ? `<details><summary>How the market mood is worked out</summary><ul class="checks" style="margin-top:6px">${checks}</ul>
+      ${m.uk_note ? `<div class="ft">${esc(m.uk_note)}</div>` : ""}<div class="ft">Risk-on allows up to 5 top picks, neutral 3, risk-off none. Never more than 2 from one category.</div></details>` : ""}
+    <div class="ft" id="livenote"></div>
+  </div>`;
+}
+
+async function loadLive(){
+  if (!location.protocol.startsWith("http")) return;
+  try {
+    const res = await fetch("live.json?" + Date.now(), {cache: "no-store"});
+    if (!res.ok) return;
+    const L = await res.json();
+    if (L.scan_date !== meta.run_date) return;   // prices from before the latest scan
+    LIVE = L;
+    const t = new Date(L.updated).toLocaleTimeString("en-GB", {hour: "2-digit", minute: "2-digit"});
+    $("livenote").textContent = `Prices updated ${t} (your time) by the hourly watch. Scores update after the evening scan.`;
+    picks(); list();
+  } catch (e) {}
+}
+
 const CHG = {top_in:["⭐","New top pick"], up:["⬆️","Upgraded"], top_out:["↘️","Left top picks"], down:["⬇️","Downgraded"], earnings:["⚠️","Earnings soon"], new:["➕","Added"]};
 function changesSection(){
   const C = meta.changes || {}, items = C.items || [];
@@ -633,8 +743,9 @@ function picks(){
         <li>${esc(r.tech_reason)}</li>
         <li>${esc(r.fund_reason)}</li>
         ${r.bt_cases ? `<li>Past setups like this: ${r.bt_win}% up after 5 days (any day: ${r.bt_base}%)</li>` : ""}
-        <li>Stop ${px(r, r.stop)} (${r.stop_pct}%)${r.next_earnings ? ` · earnings ${fmtDate(r.next_earnings)}` : ""}</li>
+        ${LIVE && LIVE.prices[r.ticker] ? `<li>Today so far: ${sgn(LIVE.prices[r.ticker].chg)}% (live)</li>` : ""}
       </ul>
+      ${tradePlan(r)}
     </div>`).join("")}</div>`;
   $("picks").querySelectorAll(".pick").forEach(c => c.onclick = () => {
     state.q = c.dataset.t; $("q").value = c.dataset.t; state.cat = ""; $("cat").value = ""; state.sig = ""; chips(); list(true);
@@ -673,7 +784,7 @@ function controls(){
   });
 }
 
-header(); changesSection(); picks(); chips(); best(); engineSection(); controls(); list();
+header(); todayCard(); settingsCard(); changesSection(); picks(); chips(); best(); engineSection(); controls(); list(); loadLive();
 if ("serviceWorker" in navigator && location.protocol === "https:") navigator.serviceWorker.register("sw.js");
 </script>
 </body>

@@ -57,7 +57,7 @@ def _line(r) -> str:
     return f"{r['ticker']} {r['composite']:+.1f}: {why}{bt}"
 
 
-def alert_text(df: pd.DataFrame, meta: dict) -> tuple[str, str]:
+def alert_text(df: pd.DataFrame, meta: dict, holdings: dict | None = None) -> tuple[str, str]:
     """(title, body) for the phone notification. Kept short on purpose."""
     d = date.fromisoformat(meta["run_date"]).strftime("%-d %b")
     picks = df[df["top_pick"]]
@@ -77,6 +77,14 @@ def alert_text(df: pd.DataFrame, meta: dict) -> tuple[str, str]:
         title = "[DEMO] " + title
 
     lines = []
+    mood = meta.get("mood") or {}
+    if mood:
+        icon = {"risk-on": "☀️", "neutral": "⛅", "risk-off": "🌧️"}[mood["state"]]
+        lines.append(f"{icon} MARKET: {mood['line']}")
+        lines.append("")
+    if holdings:
+        lines += holdings_lines(df, holdings)
+        lines.append("")
     if (meta.get("changes") or {}).get("previous"):
         if ch:
             lines.append("🆕 WHAT CHANGED SINCE LAST SCAN")
@@ -115,8 +123,83 @@ def alert_text(df: pd.DataFrame, meta: dict) -> tuple[str, str]:
     return title, "\n".join(lines)
 
 
-def send_ntfy(df: pd.DataFrame, meta: dict, topic: str) -> None:
-    title, body = alert_text(df, meta)
+def holdings_lines(df: pd.DataFrame, holdings: dict) -> list[str]:
+    from .signals import AVOID, EXIT
+    out = ["📌 YOUR HOLDINGS"]
+    by = df.set_index("ticker")
+    for t, entry in holdings.items():
+        if t not in by.index:
+            out.append(f"{t}: not in the scan list (add it to universe.csv to track it)")
+            continue
+        r = by.loc[t]
+        warn = r["signal"] in (AVOID, EXIT) or r["close"] <= r["stop"] * 1.03
+        pl = f", {(r['close'] / entry - 1) * 100:+.1f}% since you bought" if entry else ""
+        gap = (r["stop"] / r["close"] - 1) * 100
+        out.append(f"{'⚠️' if warn else '✅'} {t}: {r['signal'].split(' ', 1)[-1]}{pl}; stop {r['stop']:g} ({gap:+.1f}%)")
+    return out
+
+
+def weekly_text(df: pd.DataFrame, meta: dict, history_path: str) -> tuple[str, str]:
+    """Friday evening wrap: how this week's picks did, the week's movers and what's coming."""
+    d = date.fromisoformat(meta["run_date"])
+    lines = []
+    try:
+        h = pd.read_csv(history_path)
+        h["top_pick"] = h.get("top_pick", False)
+        h["top_pick"] = h["top_pick"].fillna(False).astype(str).str.lower().isin(["true", "1"])
+        week = h[(pd.to_datetime(h["date"]) > pd.Timestamp(d) - pd.Timedelta(days=7)) & h["top_pick"]]
+    except FileNotFoundError:
+        week = pd.DataFrame()
+    now = df.set_index("ticker")["close"]
+    if len(week):
+        first = week.sort_values("date").groupby("ticker").first()
+        lines.append("⭐ THIS WEEK'S TOP PICKS (since first picked)")
+        rets = []
+        for t, r in first.iterrows():
+            if t in now.index:
+                ret = (now[t] / r["close"] - 1) * 100
+                rets.append(ret)
+                lines.append(f"{t}: {ret:+.1f}% (picked {date.fromisoformat(r['date']).strftime('%a')})")
+        if rets:
+            avg_all = df["chg_5d"].mean()
+            lines.append(f"Average {sum(rets) / len(rets):+.1f}% vs {avg_all:+.1f}% for the average stock this week")
+    else:
+        lines.append("No top picks this week.")
+    lines.append("")
+    best, worst = df.nlargest(3, "chg_5d"), df.nsmallest(3, "chg_5d")
+    lines.append("📈 Best this week: " + ", ".join(f"{r.ticker} {r.chg_5d:+.1f}%" for r in best.itertuples()))
+    lines.append("📉 Worst this week: " + ", ".join(f"{r.ticker} {r.chg_5d:+.1f}%" for r in worst.itertuples()))
+    soon = df[df["next_earnings"] != ""]
+    soon = soon[pd.to_datetime(soon["next_earnings"]) <= pd.Timestamp(d) + pd.Timedelta(days=10)]
+    if len(soon):
+        lines.append("🗓️ Results next week: " + ", ".join(
+            f"{r.ticker} ({date.fromisoformat(r.next_earnings).strftime('%a %-d')})"
+            for r in soon.sort_values("next_earnings").itertuples()))
+    mood = meta.get("mood") or {}
+    if mood:
+        lines.append(f"🌡️ Market mood going into next week: {mood['state']}")
+    e = meta.get("engine") or {}
+    lines.append(f"🧠 Engine: version {e.get('version', 0)}" + (f", next retrain after {e['trained']}" if e.get("trained") else ""))
+    sc = meta.get("scorecard") or {}
+    top = next((g for g in sc.get("groups", []) if g["group"].startswith("⭐") and g.get("n10")), None)
+    if top:
+        lines.append(f"📊 Scorecard so far: top picks {top['vs10']:+.2f}% vs the average stock over 10 days ({top['n10']} calls)")
+    return f"Weekly wrap, w/e {d.strftime('%-d %b')}", "\n".join(lines)
+
+
+def send_text(topic: str, title: str, body: str, meta: dict) -> None:
+    headers = {"Title": title.encode("ascii", "ignore").decode(), "Tags": "calendar"}
+    if meta.get("dashboard_url"):
+        headers["Click"] = meta["dashboard_url"]
+    try:
+        requests.post(f"https://ntfy.sh/{topic}", data=body.encode("utf-8"), headers=headers,
+                      timeout=20).raise_for_status()
+    except requests.RequestException as e:
+        log.error("ntfy message failed: %s", e)
+
+
+def send_ntfy(df: pd.DataFrame, meta: dict, topic: str, holdings: dict | None = None) -> None:
+    title, body = alert_text(df, meta, holdings)
     headers = {"Title": title.encode("ascii", "ignore").decode(), "Tags": "chart_with_upwards_trend"}
     if any(i["kind"] == "top_in" for i in (meta.get("changes") or {}).get("items", [])):
         headers["Priority"] = "high"  # new top pick: worth a louder buzz
