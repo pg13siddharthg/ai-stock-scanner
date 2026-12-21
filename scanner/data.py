@@ -37,8 +37,22 @@ PROFILE_TEXT = ["sector", "industry", "recommendationKey", "financialCurrency", 
 
 # ---------- prices ----------
 
-def get_prices(tickers: list[str], period: str = "10y") -> dict[str, pd.DataFrame]:
+class _Quiet:
+    """Silence logging (ours and yfinance's) while fetching private holdings: the GitHub Actions log
+    of a public repository can be read by anyone, so their tickers must never appear in it."""
+    def __enter__(self):
+        self.prev = logging.root.manager.disable
+        logging.disable(logging.CRITICAL)
+    def __exit__(self, *a):
+        logging.disable(self.prev)
+
+
+def get_prices(tickers: list[str], period: str = "10y", quiet: bool = False) -> dict[str, pd.DataFrame]:
     """Daily OHLCV for each ticker, oldest first. Tickers that fail are left out."""
+    if quiet:
+        import contextlib, io
+        with _Quiet(), contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
+            return get_prices(tickers, period)
     import yfinance as yf
 
     def extract(raw, t):
@@ -105,7 +119,11 @@ def _safe(fn, default=None):
         return default
 
 
-def fetch_fundamentals(ticker: str) -> dict:
+def fetch_fundamentals(ticker: str, quiet: bool = False) -> dict:
+    if quiet:
+        import contextlib, io
+        with _Quiet(), contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
+            return fetch_fundamentals(ticker)
     import yfinance as yf
 
     t = yf.Ticker(ticker)
@@ -230,6 +248,7 @@ def get_fundamentals(tickers: list[str], force: bool = False) -> dict[str, dict]
             cache[t] = fetch_fundamentals(t)
             snapshot(t, cache[t])
             time.sleep(0.5)  # be gentle with Yahoo
+    cache = {t: v for t, v in cache.items() if t in set(tickers)}  # public file: list stocks only
     CACHE_PATH.parent.mkdir(exist_ok=True)
     CACHE_PATH.write_text(json.dumps(cache, indent=1, default=str))
     return {t: cache.get(t, {}) for t in tickers}

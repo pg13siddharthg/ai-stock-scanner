@@ -79,6 +79,7 @@ def manage(t212: dict, df: pd.DataFrame, hists: dict[str, pd.DataFrame], plan: d
         risk_gbp = max(0.0, (close - stop) / close) * p["value"]
         risk_total += risk_gbp
         h.update({"category": cat, "signal": r["signal"], "stop": round(stop, 2),
+                  "close": close, "sma20": float(r["sma20"]),
                   "stop_kind": "trailing" if plan.get("trailing") and trailing > initial else "initial",
                   "stop_gap": round(stop / close - 1, 4), "days_held": days_held,
                   "r_multiple": round(r_mult, 2), "risk_to_stop": round(risk_gbp, 2),

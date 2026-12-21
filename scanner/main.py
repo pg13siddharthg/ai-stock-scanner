@@ -45,6 +45,18 @@ def demo_scorecard() -> dict:
     return {"days": 0, "demo": True}
 
 
+RENAMED = {"YNDX": "NBIS"}  # Yandex N.V. became Nebius Group
+
+
+def prune_csv(path: str, allowed: set) -> None:
+    """Remove rows for tickers outside the public list (e.g. a private holding) from a public file."""
+    p = Path(path)
+    if p.exists():
+        d = pd.read_csv(p)
+        if "ticker" in d and (~d["ticker"].isin(allowed)).any():
+            d[d["ticker"].isin(allowed)].to_csv(p, index=False)
+
+
 def run(args) -> pd.DataFrame:
     universe = load_universe(args.universe)
 
@@ -64,7 +76,13 @@ def run(args) -> pd.DataFrame:
     extras = []
     if t212_data:
         known = set(universe["ticker"])
+        by_name = {str(c).lower().split(" (")[0]: t for t, c in zip(universe["ticker"], universe["company"])}
         for p_ in t212_data["positions"]:
+            t_ = RENAMED.get(p_["ticker"], p_["ticker"])
+            if t_ not in known:  # Trading 212 sometimes keeps an old ticker: match on the company name
+                nm = (p_["name"] or "").lower()
+                t_ = next((t for c, t in by_name.items() if c and (nm.startswith(c) or c.startswith(nm[:12]) and len(nm) >= 6)), t_)
+            p_["ticker"] = t_
             if p_["ticker"] and p_["ticker"] not in known:
                 extras.append(p_["ticker"])
                 universe = pd.concat([universe, pd.DataFrame([{
@@ -85,11 +103,17 @@ def run(args) -> pd.DataFrame:
         indexes["GBPUSD=X"] = indexes["GBPUSD=X"] * 0 + 1.27
     else:
         from . import data
-        prices = data.get_prices(tickers)
+        public = [t for t in tickers if t not in extras]
+        prices = data.get_prices(public)
+        if extras:  # your other holdings: fetched quietly, never logged, cached or saved publicly
+            prices.update(data.get_prices(extras, quiet=True))
         bp = data.get_prices(sorted(set(BENCHMARKS.values()) | set(market.MOOD_INDEX)))
         bench = {m: bp[b]["Close"] for m, b in BENCHMARKS.items() if b in bp}
         indexes = {sym: df_["Close"] for sym, df_ in bp.items()}
-        funds = data.get_fundamentals(list(prices), force=args.refresh_fundamentals)
+        funds = data.get_fundamentals([t for t in prices if t not in extras], force=args.refresh_fundamentals)
+        for t_ in extras:
+            if t_ in prices:
+                funds[t_] = data.fetch_fundamentals(t_, quiet=True)
 
     today = date.today()
     # 1. indicators and the five technical parts for every stock
@@ -125,7 +149,7 @@ def run(args) -> pd.DataFrame:
     log.info("Signal health: %s; rules off: %s; plan %s", health["state"],
              [k for k, on in rules.items() if not on] or "none", plan)
 
-    mood = market.read(indexes, hists)
+    mood = market.read(indexes, core)
     caps = {"mood": mood["max_picks"] if rules.get("market_mood", True) else 5,
             "health": health.get("cap", 5) if rules.get("health_pause", True) else 5}
     max_picks = min(caps.values())
@@ -135,7 +159,7 @@ def run(args) -> pd.DataFrame:
     fx_gbpusd = round(float(fx.dropna().iloc[-1]), 4) if fx is not None and len(fx.dropna()) else 1.27
     log.info("Market mood: %s (%+d)", mood["state"], mood["score"])
 
-    rows, skipped = [], [t for t in tickers if t not in prices]
+    rows, skipped = [], [t for t in tickers if t not in prices and t not in extras]
     for _, u in universe.iterrows():
         t = u["ticker"]
         if t not in prices:
@@ -184,7 +208,13 @@ def run(args) -> pd.DataFrame:
             "last_bar": hist.index[-1].date().isoformat(),
         })
 
-    df = signals.add_ranks(signals.apply_quality_gate(pd.DataFrame(rows), max_picks, rules, pause_reason))
+    df_all = pd.DataFrame(rows)
+    is_extra = df_all["ticker"].isin(extras)
+    df = signals.add_ranks(signals.apply_quality_gate(df_all[~is_extra].reset_index(drop=True),
+                                                      max_picks, rules, pause_reason))
+    # your other holdings get signals for the private portfolio view only: no ranks, no top picks
+    held_extra = (signals.apply_quality_gate(df_all[is_extra].reset_index(drop=True), 0, rules, "")
+                  if is_extra.any() else df_all.iloc[0:0])
     df = df.sort_values(["rank_overall", "ticker"]).reset_index(drop=True)
     # category medians, so each stock's valuation and growth can be compared with its peers
     peer_keys = ["forwardPE", "priceToSalesTrailing12Months", "revenueGrowth",
@@ -198,6 +228,9 @@ def run(args) -> pd.DataFrame:
     kinds = {i["ticker"]: i["kind"] for i in diff["items"]}
     df["change"] = df["ticker"].map(kinds).fillna("")
     if not args.demo:
+        allowed = set(df["ticker"])
+        prune_csv("data/history.csv", allowed | set(universe.loc[~universe["ticker"].isin(extras), "ticker"]))
+        prune_csv("data/fundamentals_history.csv", set(universe.loc[~universe["ticker"].isin(extras), "ticker"]))
         report.append_history(df, "data/history.csv", today)
     card = scorecard.build("data/history.csv", prices) if not args.demo else demo_scorecard()
     meta = {
@@ -228,7 +261,7 @@ def run(args) -> pd.DataFrame:
     holdings = parse_holdings(os.environ.get("HOLDINGS", ""))
     pf_lines = None
     if t212_data:
-        pf = portfolio.manage(t212_data, df, hists, plan, today)
+        pf = portfolio.manage(t212_data, pd.concat([df, held_extra], ignore_index=True), hists, plan, today)
         pf_lines = portfolio.alert_lines(pf)
         passphrase = os.environ.get("PORTFOLIO_PASSPHRASE", "") or ("demo" if args.demo else "")
         if passphrase:
@@ -247,7 +280,8 @@ def run(args) -> pd.DataFrame:
             report.send_text(topic, *report.weekly_text(df, meta, "data/history.csv"), meta)
     else:
         log.info("Alert not sent (no NTFY_TOPIC set, or --no-alert)")
-        print(report.alert_text(df, meta, holdings)[1])
+        # the Actions log is public: only print your holdings in demo mode
+        print(report.alert_text(df, meta, holdings if args.demo else None)[1])
         if weekly:
             print("\n----- weekly wrap -----\n" + "\n".join(report.weekly_text(df, meta, "data/history.csv")))
     return df

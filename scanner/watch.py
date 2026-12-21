@@ -40,8 +40,16 @@ MOVE_WATCHED, MOVE_ANY, MARKET_DROP = 4.0, 8.0, -2.0
 
 
 def live_prices(tickers: list[str]) -> dict[str, float]:
-    """Latest traded price for each ticker, from today's 15-minute bars."""
+    """Latest traded price for each ticker, from today's 15-minute bars. Runs quietly: the Actions log
+    is public, so a holding's ticker must never be printed there."""
+    import contextlib, io
     import yfinance as yf
+    from .data import _Quiet
+    with _Quiet(), contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
+        return _live(yf, tickers)
+
+
+def _live(yf, tickers):
 
     raw = yf.download(tickers, period="2d", interval="15m", group_by="ticker",
                       auto_adjust=True, threads=True, progress=False)
@@ -99,16 +107,22 @@ def run(args):
             pf = decrypt(json.loads(pf_path.read_text()), passphrase)
             for h in pf["holdings"]:
                 holdings.setdefault(h["ticker"], h.get("avg_price"))
-                if h.get("stop") and h["ticker"] in latest["stocks"]:
+                if not h.get("stop"):
+                    continue
+                if h["ticker"] in latest["stocks"]:
                     latest["stocks"][h["ticker"]]["stop"] = h["stop"]
+                elif h.get("close"):  # a holding outside the list: its levels live only in the encrypted file
+                    latest["stocks"][h["ticker"]] = {"close": h["close"], "stop": h["stop"], "sma20": h.get("sma20") or 0,
+                                                     "signal": h.get("signal", ""), "top_pick": False, "private": True}
         except Exception as e:
             log.warning("Couldn't read the portfolio file: %s", e)
     if not args.demo and os.environ.get("T212_API_KEY"):
         try:
             from . import t212
             live = t212.fetch()
+            from .main import RENAMED
             for p_ in (live or {}).get("positions", []):
-                holdings.setdefault(p_["ticker"], p_["avg_price"])  # picks up anything bought today
+                holdings.setdefault(RENAMED.get(p_["ticker"], p_["ticker"]), p_["avg_price"])  # anything bought today
         except Exception as e:
             log.warning("Trading 212: %s", e)
     tickers = sorted(set(latest["stocks"]) | set(holdings) | {"QQQ"})
@@ -131,22 +145,27 @@ def run(args):
     LIVE.write_text(json.dumps({
         "updated": now.isoformat(timespec="minutes"), "scan_date": latest["date"],
         "prices": {t: {"p": round(p, 2), "chg": round((p / latest["stocks"][t]["close"] - 1) * 100, 2)}
-                   for t, p in prices.items() if t in latest["stocks"]},
+                   for t, p in prices.items() if t in latest["stocks"] and not latest["stocks"][t].get("private")},
     }))
 
     events = check(latest, prices, holdings, qqq_prev)
     today = now.date().isoformat()
     state = json.loads(STATE.read_text()) if STATE.exists() else {}
+    import hashlib
+    h_ = lambda k: hashlib.sha256((k + passphrase + today).encode()).hexdigest()[:16]  # no tickers in a public file
     sent = set(state.get(today, []))
-    new = [e for e in events if e["key"] not in sent]
-    STATE.write_text(json.dumps({today: sorted(sent | {e["key"] for e in new})}))
-    log.info("%d events, %d new", len(events), len(new))
+    new = [e for e in events if h_(e["key"]) not in sent]
+    STATE.write_text(json.dumps({today: sorted(sent | {h_(e["key"]) for e in new})}))
+    log.info("%d events, %d new", len(events), len(new))  # counts only, never tickers
     if not new:
         return
     body = "\n".join(e["text"] for e in new)
     topic = os.environ.get("NTFY_TOPIC")
-    if args.demo or not topic:
+    if args.demo:
         print(body)
+        return
+    if not topic:
+        log.info("No NTFY_TOPIC set: alert not sent")  # never print holdings into the public log
         return
     headers = {"Title": f"Intraday: {len(new)} alert{'s' if len(new) != 1 else ''}",
                "Tags": "rotating_light",
