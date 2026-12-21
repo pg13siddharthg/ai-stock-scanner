@@ -15,6 +15,9 @@ on your computer, and you don't need to know any code to set it up.
 
 - **A phone notification** (via the free ntfy app) every weekday at about 21:35 UK time:
   buy setups, stocks with earnings due this week, exit warnings, and the top 5.
+- **Top picks**: at most 5 buy setups a day that pass every check on a quality checklist
+  (clearly positive fundamentals, clearly bullish technicals, not overbought, not stretched,
+  a setup that has worked for that stock before, enough analyst coverage, no earnings this week).
 - **A dashboard web page** with every stock's scores, signal, category rank, a 60-day chart,
   a suggested stop-loss, and how the same kind of setup worked out in the past.
 - **`docs/results.csv`**, today's scores with the same column names as your tracking sheet.
@@ -78,6 +81,90 @@ That's it. From now on it runs by itself every weekday evening.
 
 ---
 
+## Extra features
+
+**Market mood.** Before picking stocks, the scanner reads the market: is the Nasdaq-100 and the chip
+sector (SMH) above its 200-day average, is the VIX fear gauge calm, and are most of our stocks above
+their 50-day average? Risk-on allows up to 5 top picks, neutral 3, risk-off none. Never more than
+2 top picks from one category.
+
+**Trade plans.** Every buy-type stock shows: buy-up-to price, stop, target 1 (2× the risk), target 2
+(3× the risk), and how much to buy. For the last part, enter your account size and risk per trade
+under "Trade plan settings" on the dashboard. That's saved on your phone only.
+
+**Your holdings (optional).** Add a repository secret called `HOLDINGS` (Settings → Secrets and
+variables → Actions → New repository secret), listing what you hold, for example:
+`NVDA@120.50, MU, REL.L@2450`. The number after @ is your buy price (UK prices in pence) and is
+optional. Holdings only ever appear in your private alerts, never on the public dashboard. The
+evening alert shows each holding's signal and distance to its stop; the hourly watch warns you
+during the day.
+
+**Hourly watch.** A second workflow runs every hour from 08:05 to 21:05 UTC on weekdays. It doesn't
+re-score anything (scores are built on closing prices). It only checks for events: a holding or top
+pick hitting its stop, a holding falling below its 20-day average, a 4%+ move in a holding or top
+pick, an 8%+ move in any stock, or the Nasdaq-100 down 2%+. Each is sent once per day. It also
+updates the prices on the dashboard. Yahoo's free prices can be ~15 minutes late and GitHub can
+start runs late, so it's an early warning; stop-loss orders at your broker are the real protection.
+
+**Weekly wrap.** Every Friday evening, a second alert: how the week's top picks did against the
+average stock, the week's best and worst movers, results due next week, the market mood and the
+scorecard so far.
+
+**Fundamental snapshots.** Each weekly fundamentals refresh is saved to
+`data/fundamentals_history.csv`. Free data has no history of analyst estimates, so this builds our
+own. In a few months the learning engine can start testing the fundamental side too.
+
+## Testing its own rules
+
+The scanner replays about 10 years of daily data (where a stock has that much) to test itself:
+
+- **Signal health, daily.** Over the last 3 months, did the stocks with the strongest charts beat the
+  average stock over the next 10 days? Working allows up to 5 top picks, weak 3, failing none.
+- **Rule audit, monthly.** Each rule (strong chart, not overbought, not stretched, max 2 per category,
+  market mood caps, the health pause) is replayed with and without it on the same days. A rule that
+  hurts on average and in most years is switched off automatically. Rules that need data free sources
+  don't keep historically (analyst estimates, past earnings dates) are listed as untested and stay on.
+- **Trade plan test, monthly.** Complete trades are replayed: buy at the close, sell at the stop, the
+  target or a time limit. 36 combinations are compared on older years; the best is checked on the last
+  two years it never saw and only replaces the current plan if it does at least as well there.
+
+- **Strategy lab, monthly.** Tests two ideas that might work better than 10-day chart signals:
+  holding the leaders for 1 or 3 months (ranked by 12-, 6- or 3-month momentum), and holding the
+  whole list but changing how much with the market mood. Results only; it doesn't change the picks.
+
+All results are on the dashboard under Learning engine, and saved in `data/engine_model.json`.
+
+## Your Trading 212 portfolio (optional)
+
+The scanner can read your Trading 212 positions (Invest or Stocks ISA) and suggest an action for each:
+exit, trim, add or hold, with the reason. These are discipline rules, not forecasts: cut losers at the
+stop, protect gains with a trailing stop if the trade plan test favours one, keep any one stock under 20%
+of the portfolio, never add to a loser, and know when results are due.
+
+**It only reads.** Nothing in the code can place, change or cancel orders.
+
+Setup:
+1. In Trading 212 (in your ISA): Settings → API (Beta) → Generate API key. Tick only **Portfolio**
+   and **Account data**. Leave every order/trading permission unticked. Copy the key and the secret.
+2. On GitHub: Settings → Secrets and variables → Actions → add three secrets:
+   `T212_API_KEY`, `T212_API_SECRET`, and `PORTFOLIO_PASSPHRASE` (a long passphrase you make up,
+   e.g. four or five random words; you'll type it on your phone to unlock the portfolio tab).
+3. Run the daily scan. Your phone alert gets a "Your portfolio" section, and the dashboard gets a
+   🔒 My portfolio section that unlocks with the passphrase.
+
+Privacy and security:
+- The dashboard is public, so the portfolio is saved **encrypted** (AES-256-GCM, key derived from your
+  passphrase with 600,000 rounds of PBKDF2). Without the passphrase it's unreadable. It is decrypted in
+  your browser; the passphrase is never sent anywhere.
+- The protection is only as strong as the passphrase: use 4+ random words, not something guessable.
+- Old encrypted copies stay in the repository's history. If the passphrase ever leaks, change it and
+  assume past snapshots can be read.
+- Someone can still see *that* an encrypted file exists and roughly how big it is, not what's in it.
+- Phone alerts show tickers and actions only, never amounts. ntfy topics aren't truly private: anyone who
+  guesses your topic name can read them, so keep the topic long and random.
+- Turn on two-factor sign-in for GitHub. Anyone who controls your GitHub account could read the secrets
+  by changing the workflow; with a read-only key they still couldn't trade.
+
 ## Everyday use
 
 **Adding or removing stocks:** open `universe.csv` on GitHub, click the pencil icon, edit,
@@ -139,6 +226,18 @@ the dashboard marks it "thin coverage".
 
 Earnings within 7 days override everything with ⚠️ **Earnings risk**.
 
+**Top-pick checklist.** A buy setup becomes a top pick only if it passes all of these:
+fundamental score +1.5 or more, technical score +3 or more, RSI under 75, price within 10%
+of its 20-day average, past setups like this did no worse than an average day (within 2 points),
+at least 3 of the 5 fundamental inputs found, and no earnings in the next 7 days. A buy setup
+that fails any check is shown as Watch, with the failed check marked. The best 5 that pass
+are the top picks. Thresholds are in `scanner/signals.py`.
+
+**Fundamentals tab.** Each stock also has a full business profile, refreshed weekly: what the
+company does, revenue and earnings growth, margins, valuation (with the median for its
+category), cash and debt, analyst consensus and price targets, the 52-week range, and the
+last six quarters of revenue. This is for reading, not scoring.
+
 **Suggested stop:** 2 × ATR (average true range) below the latest close.
 
 **Past setups (backtest):** for each stock, every day over about 3 years is put in a bucket
@@ -147,6 +246,30 @@ higher 5 trading days later. The dashboard compares today's bucket with "any day
 stock's bullish setups win no more often than any random day, its technical signal isn't
 adding much for that stock. Only technicals are tested: free data has no history of analyst
 estimates.
+
+### The learning engine
+
+The scanner checks its own rules against history and its own live results.
+
+- **Learning from history (technical side).** About once a month it replays roughly three years
+  of daily data for every stock: the five technical parts on each day, and what the stock did over
+  the next 10 trading days compared with the average stock in the list. Comparing with the list
+  average matters: these are today's AI winners, so in hindsight almost anything looks good.
+  A rule only earns credit if it picked the *better* stocks.
+- **Re-weighting, not rebuilding.** It adjusts how much each of the five parts counts
+  (each between 0.25× and 2×), so every rule stays readable. No black box.
+- **Champion vs challenger.** New weights are tested on three 6-month periods they were not trained
+  on. They replace the current weights only if they do better on average *and* win at least
+  2 of the 3 periods. So it can improve, but can't quietly get worse.
+- **Live scorecard.** Every call is logged. Once calls are 10 trading days old, the dashboard shows
+  how top picks, buy setups, watch and avoid calls did against the average stock.
+- **Fundamental side.** Free data has no history of analyst forecasts, so this side learns from
+  live results only. After about 40 scan days it reports whether higher fundamental scores
+  actually lined up with better results.
+
+Everything is saved in `data/engine_model.json` (weights, every check and its test results) and
+shown in the dashboard's Learning engine section. To retrain on demand, run the scanner with
+`--retrain`.
 
 ### Tuning
 - Signal thresholds: `scanner/signals.py`
