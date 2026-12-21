@@ -180,17 +180,17 @@
 "currency": "USD"
 },
 "CCC.L": {
-"close": 5002.71,
-"stop": 4649.13,
-"sma20": 4539.64,
+"close": 5010.0,
+"stop": 4656.41,
+"sma20": 4540.0,
 "signal": "\ud83d\udfe1 Tight-stop trade",
 "top_pick": false,
 "currency": "GBp"
 },
 "DPLM.L": {
-"close": 7490.25,
-"stop": 7158.12,
-"sma20": 7059.01,
+"close": 7490.0,
+"stop": 7157.87,
+"sma20": 7059.0,
 "signal": "\ud83d\udfe1 Tight-stop trade",
 "top_pick": false,
 "currency": "GBp"
@@ -204,8 +204,8 @@
 "currency": "USD"
 },
 "VLX.L": {
-"close": 550.55,
-"stop": 509.03,
+"close": 550.54,
+"stop": 509.02,
 "sma20": 497.03,
 "signal": "\ud83d\udfe1 Watch",
 "top_pick": false,
@@ -221,7 +221,7 @@
 },
 "EXPN.L": {
 "close": 3170.0,
-"stop": 3007.93,
+"stop": 3007.79,
 "sma20": 3146.85,
 "signal": "\ud83d\udfe1 Tight-stop trade",
 "top_pick": false,
@@ -244,17 +244,17 @@
 "currency": "USD"
 },
 "RPI.L": {
-"close": 576.0,
-"stop": 510.11,
-"sma20": 493.77,
+"close": 575.0,
+"stop": 509.04,
+"sma20": 493.73,
 "signal": "\ud83d\udfe1 Tight-stop trade",
 "top_pick": false,
 "currency": "GBp"
 },
 "RR.L": {
-"close": 1462.4,
-"stop": 1382.29,
-"sma20": 1377.89,
+"close": 1461.2,
+"stop": 1381.09,
+"sma20": 1377.83,
 "signal": "\ud83d\udfe1 Tight-stop trade",
 "top_pick": false,
 "currency": "GBp"
@@ -268,9 +268,9 @@
 "currency": "USD"
 },
 "LSEG.L": {
-"close": 10645.0,
-"stop": 10208.83,
-"sma20": 10470.0,
+"close": 10640.0,
+"stop": 10203.83,
+"sma20": 10469.75,
 "signal": "\ud83d\udfe1 Tight-stop trade",
 "top_pick": false,
 "currency": "GBp"
@@ -292,9 +292,9 @@
 "currency": "USD"
 },
 "REL.L": {
-"close": 3259.0,
-"stop": 3124.52,
-"sma20": 3186.35,
+"close": 3262.0,
+"stop": 3127.52,
+"sma20": 3186.5,
 "signal": "\ud83d\udfe1 Tight-stop trade",
 "top_pick": false,
 "currency": "GBp"
@@ -308,9 +308,9 @@
 "currency": "GBp"
 },
 "SCT.L": {
-"close": 2022.0,
-"stop": 1905.81,
-"sma20": 1741.65,
+"close": 2024.0,
+"stop": 1907.81,
+"sma20": 1741.75,
 "signal": "\ud83d\udfe1 Tight-stop trade",
 "top_pick": false,
 "currency": "GBp"
@@ -324,9 +324,9 @@
 "currency": "USD"
 },
 "SGE.L": {
-"close": 1164.5,
-"stop": 1112.11,
-"sma20": 1154.35,
+"close": 1164.76,
+"stop": 1112.37,
+"sma20": 1154.36,
 "signal": "\ud83d\udfe1 Tight-stop trade",
 "top_pick": false,
 "currency": "GBp"
@@ -396,8 +396,8 @@
 "currency": "USD"
 },
 "IQE.L": {
-"close": 30.28,
-"stop": 26.33,
+"close": 30.25,
+"stop": 26.29,
 "sma20": 27.37,
 "signal": "\ud83d\udfe1 Watch",
 "top_pick": false,
@@ -428,9 +428,9 @@
 "currency": "USD"
 },
 "NG.L": {
-"close": 1244.5,
-"stop": 1203.72,
-"sma20": 1256.25,
+"close": 1243.73,
+"stop": 1202.95,
+"sma20": 1256.21,
 "signal": "\u26aa No action",
 "top_pick": false,
 "currency": "GBp"
