@@ -1,5 +1,5 @@
 {
-"date": "2026-12-22",
+"date": "2026-12-23",
 "mood": "neutral",
 "qqq_close": 677.989990234375,
 "stocks": {
@@ -99,22 +99,6 @@
 "top_pick": true,
 "currency": "USD"
 },
-"CCC.L": {
-"close": 4970.0,
-"stop": 4698.26,
-"sma20": 4523.8,
-"signal": "\ud83d\udfe1 Tight-stop trade",
-"top_pick": false,
-"currency": "GBp"
-},
-"DPLM.L": {
-"close": 7455.0,
-"stop": 7199.43,
-"sma20": 7024.25,
-"signal": "\ud83d\udfe1 Tight-stop trade",
-"top_pick": false,
-"currency": "GBp"
-},
 "ZS": {
 "close": 286.19,
 "stop": 261.43,
@@ -131,14 +115,6 @@
 "top_pick": false,
 "currency": "USD"
 },
-"VLX.L": {
-"close": 543.0,
-"stop": 510.74,
-"sma20": 494.55,
-"signal": "\ud83d\udfe1 Watch",
-"top_pick": false,
-"currency": "GBp"
-},
 "VST": {
 "close": 148.9,
 "stop": 139.18,
@@ -146,6 +122,14 @@
 "signal": "\ud83d\udfe1 Watch",
 "top_pick": false,
 "currency": "USD"
+},
+"EXPN.L": {
+"close": 3194.0,
+"stop": 3069.88,
+"sma20": 3148.05,
+"signal": "\ud83d\udfe1 Tight-stop trade",
+"top_pick": false,
+"currency": "GBp"
 },
 "PANW": {
 "close": 493.26,
@@ -155,10 +139,26 @@
 "top_pick": false,
 "currency": "USD"
 },
-"SCT.L": {
-"close": 2004.0,
-"stop": 1916.04,
-"sma20": 1720.55,
+"KNOS.L": {
+"close": 1184.0,
+"stop": 1119.08,
+"sma20": 1083.17,
+"signal": "\ud83d\udfe1 Tight-stop trade",
+"top_pick": false,
+"currency": "GBp"
+},
+"CCC.L": {
+"close": 5025.0,
+"stop": 4758.03,
+"sma20": 4540.75,
+"signal": "\ud83d\udfe1 Tight-stop trade",
+"top_pick": false,
+"currency": "GBp"
+},
+"DPLM.L": {
+"close": 7470.0,
+"stop": 7219.83,
+"sma20": 7058.0,
 "signal": "\ud83d\udfe1 Tight-stop trade",
 "top_pick": false,
 "currency": "GBp"
@@ -195,11 +195,11 @@
 "top_pick": false,
 "currency": "USD"
 },
-"RPI.L": {
-"close": 578.0,
-"stop": 527.55,
-"sma20": 488.44,
-"signal": "\ud83d\udfe1 Tight-stop trade",
+"VLX.L": {
+"close": 546.0,
+"stop": 514.54,
+"sma20": 496.8,
+"signal": "\ud83d\udfe1 Watch",
 "top_pick": false,
 "currency": "GBp"
 },
@@ -211,14 +211,6 @@
 "top_pick": false,
 "currency": "USD"
 },
-"RR.L": {
-"close": 1425.8,
-"stop": 1365.87,
-"sma20": 1371.56,
-"signal": "\ud83d\udfe1 Tight-stop trade",
-"top_pick": false,
-"currency": "GBp"
-},
 "STX": {
 "close": 611.68,
 "stop": 546.66,
@@ -227,26 +219,26 @@
 "top_pick": false,
 "currency": "USD"
 },
-"EXPN.L": {
-"close": 3136.0,
-"stop": 3010.64,
-"sma20": 3129.3,
+"OXIG.L": {
+"close": 2730.0,
+"stop": 2520.71,
+"sma20": 2588.99,
 "signal": "\ud83d\udfe1 Tight-stop trade",
 "top_pick": false,
 "currency": "GBp"
 },
-"KNOS.L": {
-"close": 1160.0,
-"stop": 1095.16,
-"sma20": 1075.22,
+"RPI.L": {
+"close": 572.5,
+"stop": 519.97,
+"sma20": 493.6,
 "signal": "\ud83d\udfe1 Tight-stop trade",
 "top_pick": false,
 "currency": "GBp"
 },
-"REL.L": {
-"close": 3252.0,
-"stop": 3149.15,
-"sma20": 3170.05,
+"RR.L": {
+"close": 1476.8,
+"stop": 1415.68,
+"sma20": 1378.61,
 "signal": "\ud83d\udfe1 Tight-stop trade",
 "top_pick": false,
 "currency": "GBp"
@@ -268,17 +260,25 @@
 "currency": "USD"
 },
 "LSEG.L": {
-"close": 10615.0,
-"stop": 10278.86,
-"sma20": 10424.15,
+"close": 10690.0,
+"stop": 10358.05,
+"sma20": 10472.25,
 "signal": "\ud83d\udfe1 Tight-stop trade",
 "top_pick": false,
 "currency": "GBp"
 },
-"OXIG.L": {
-"close": 2722.0,
-"stop": 2511.38,
-"sma20": 2579.59,
+"REL.L": {
+"close": 3259.0,
+"stop": 3158.14,
+"sma20": 3186.35,
+"signal": "\ud83d\udfe1 Tight-stop trade",
+"top_pick": false,
+"currency": "GBp"
+},
+"SCT.L": {
+"close": 2012.0,
+"stop": 1924.86,
+"sma20": 1741.15,
 "signal": "\ud83d\udfe1 Tight-stop trade",
 "top_pick": false,
 "currency": "GBp"
@@ -315,6 +315,14 @@
 "top_pick": false,
 "currency": "USD"
 },
+"SGE.L": {
+"close": 1162.5,
+"stop": 1123.21,
+"sma20": 1154.25,
+"signal": "\ud83d\udfe1 Tight-stop trade",
+"top_pick": false,
+"currency": "GBp"
+},
 "NVDA": {
 "close": 141.44,
 "stop": 127.68,
@@ -322,14 +330,6 @@
 "signal": "\ud83d\udfe1 Watch",
 "top_pick": false,
 "currency": "USD"
-},
-"SGE.L": {
-"close": 1161.5,
-"stop": 1120.63,
-"sma20": 1152.2,
-"signal": "\ud83d\udfe1 Tight-stop trade",
-"top_pick": false,
-"currency": "GBp"
 },
 "DDOG": {
 "close": 204.14,
@@ -396,9 +396,9 @@
 "currency": "USD"
 },
 "IQE.L": {
-"close": 30.0,
-"stop": 26.94,
-"sma20": 27.25,
+"close": 29.8,
+"stop": 26.8,
+"sma20": 27.35,
 "signal": "\ud83d\udfe1 Watch",
 "top_pick": false,
 "currency": "GBp"
@@ -426,6 +426,14 @@
 "signal": "\ud83d\udfe1 Watch",
 "top_pick": false,
 "currency": "USD"
+},
+"NG.L": {
+"close": 1246.0,
+"stop": 1215.36,
+"sma20": 1256.33,
+"signal": "\u26aa No action",
+"top_pick": false,
+"currency": "GBp"
 },
 "AMAT": {
 "close": 317.75,
@@ -467,14 +475,6 @@
 "top_pick": false,
 "currency": "USD"
 },
-"NG.L": {
-"close": 1245.5,
-"stop": 1214.17,
-"sma20": 1255.78,
-"signal": "\u26aa No action",
-"top_pick": false,
-"currency": "GBp"
-},
 "CRDO": {
 "close": 100.83,
 "stop": 84.76,
@@ -499,6 +499,14 @@
 "top_pick": false,
 "currency": "USD"
 },
+"OCDO.L": {
+"close": 303.4,
+"stop": 280.27,
+"sma20": 296.46,
+"signal": "\ud83d\udfe0 Avoid",
+"top_pick": false,
+"currency": "GBp"
+},
 "GOOGL": {
 "close": 290.16,
 "stop": 274.64,
@@ -514,14 +522,6 @@
 "signal": "\ud83d\udfe0 Avoid",
 "top_pick": false,
 "currency": "USD"
-},
-"OCDO.L": {
-"close": 291.4,
-"stop": 268.5,
-"sma20": 297.19,
-"signal": "\ud83d\udfe0 Avoid",
-"top_pick": false,
-"currency": "GBp"
 }
 }
 }
