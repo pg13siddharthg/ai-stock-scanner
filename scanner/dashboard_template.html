@@ -1289,6 +1289,7 @@ function actionPlan(pf, G){
     A.push({icon: h.action === "exit" ? "🔴" : "🟡", title: `${verb} ${h.ticker} (≈${gbp(freed)})`, why: esc(h.headline)});
     V[h.ticker] = {s: "sell", text: `${verb} it (≈${gbp(freed)}): ${h.headline}`};
   });
+  const aiAfterSells = coreV + swingV;
   // 2. over the cap: no new buys
   const over = coreV + swingV - cap * E;
   if (over > MIN_TRADE) A.push({icon: "⛔", title: `AI money is ${gbp(over)} over your ${Math.round(cap * 100)}% cap: no new buys`,
@@ -1344,7 +1345,8 @@ function actionPlan(pf, G){
   if (!A.length) A.push({icon: "💤", title: "Nothing to do today", why: "No sells needed, the core is at its share, and nothing new fits your limits. Doing nothing is often the right call."});
   pf.holdings.forEach(h => { if (!V[h.ticker]) V[h.ticker] = {s: "hold", text: h.pain_warning ? h.headline : `Hold. ${h.headline}`}; });
   PLAN = V;
-  return {A, skipped, cash, core0, swing0, coreV, swingV, cap, coreT, swingB, reviewDue};
+  return {A, skipped, cash, core0, swing0, coreV, swingV, cap, coreT, swingB, reviewDue, aiAfterSells,
+          roomAfterSells: Math.max(0, Math.min(cap * E - aiAfterSells, pf.cash + (core0 + swing0 - aiAfterSells)))};
 }
 
 function optimiserCard(pf){
@@ -1373,7 +1375,7 @@ function optimiserCard(pf){
       <span>⚡ Swing trades</span><b>${gbp(P.swing0)} <small>of ${gbp(P.swingB * E)} allowed (${Math.round(P.swingB * 100)}%)</small></b>
       <span>All AI money</span><b class="${aiNow > P.cap + 0.005 ? "dn" : ""}">${Math.round(aiNow * 100)}% <small>cap ${Math.round(P.cap * 100)}%</small></b>
       <span>Cash</span><b>${gbp(pf.cash)}</b>
-      <span>Room to invest</span><b>${gbp(Math.min(room, pf.cash))}</b></div>
+      <span>Room to invest</span><b>${gbp(P.roomAfterSells)} <small>after today's sells</small></b></div>
     <div class="gbar" title="AI money vs cap"><i style="width:${Math.min(100, aiNow / P.cap * 100)}%;background:${aiNow > P.cap ? "var(--red)" : "var(--blue)"}"></i></div>
     <p class="ft">Stress test: if AI stocks fell ${Math.round(STRESS * 100)}%, the pot would lose about ${gbp(ai0 * STRESS)} (${Math.round(aiNow * STRESS * 100)}% of it). At the cap, the most would be about ${Math.round(P.cap * STRESS * 100)}%.</p>
     <h4 style="margin-top:14px">Today's actions</h4>

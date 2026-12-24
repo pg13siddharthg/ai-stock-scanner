@@ -16,9 +16,15 @@ TEMPLATE = Path(__file__).with_name("dashboard_template.html")
 def write_dashboard(df: pd.DataFrame, meta: dict, path: str) -> None:
     payload = {"meta": meta, "rows": json.loads(df.to_json(orient="records"))}
     data = json.dumps(payload, ensure_ascii=False).replace("</", "<\\/")
-    html = TEMPLATE.read_text(encoding="utf-8").replace("__DATA__", data)
-    Path(path).write_text(html, encoding="utf-8")
+    template = TEMPLATE.read_text(encoding="utf-8")
+    Path(path).write_text(template.replace("__DATA__", data), encoding="utf-8")
     log.info("Dashboard written to %s", path)
+    # the redesign preview: same data and code, new layout (index.html is unchanged)
+    try:
+        from . import preview
+        Path(path).with_name("preview.html").write_text(preview.build(template).replace("__DATA__", data), encoding="utf-8")
+    except Exception as e:      # the preview must never break the real dashboard
+        log.warning("Preview not written: %s", e)
 
 
 def write_results_csv(df: pd.DataFrame, path: str, today: date) -> None:
