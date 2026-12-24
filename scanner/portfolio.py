@@ -218,3 +218,60 @@ def alert_lines(pf: dict) -> list[str]:
         lines.append("ADD? = a candidate: today's plan decides which buys get funded, in order of conviction.")
     lines.append("Details: unlock My portfolio on the dashboard.")
     return lines
+
+
+def refresh_intraday(pf: dict, live: dict, latest: dict, renamed: dict, core_etf: str, now_iso: str,
+                     yahoo: dict | None = None) -> dict:
+    """Hourly: bring last night's portfolio up to date with Trading 212 (positions, prices, cash).
+
+    Stops, signals and headlines stay from the evening scan, which has the full price history.
+    Positions bought today get a basic entry until the evening scan checks them properly;
+    sold positions drop out. A holding now at or below its stop is flagged to sell.
+    """
+    old = {h["ticker"]: h for h in pf.get("holdings", [])}
+    summ = live.get("summary") or {}
+    positions = live.get("positions") or []
+    invested = sum(p["value"] for p in positions)
+    cash = _num(summ, "free") or _num(summ, "available") or 0.0
+    total = _num(summ, "total") or (invested + cash) or 1.0
+    out = []
+    for p in positions:
+        t = renamed.get(p["ticker"], p["ticker"])
+        pnl_pct = p["pnl"] / p["cost"] if p["cost"] else 0.0
+        h = dict(old[t]) if t in old else {
+            "ticker": t, "name": p["name"], "opened": p["opened"], "action": "hold",
+            "headline": "New today: full checks after the evening scan",
+            "reasons": ["Bought since the last evening scan. Stops and signals are worked out tonight."],
+            "category": "Core ETF" if t == core_etf else "New today",
+            "sleeve": "core" if t == core_etf else "swing", "new_today": True,
+        }
+        if t not in old and t in (latest.get("stocks") or {}):
+            st = latest["stocks"][t]
+            h.update({"stop": st.get("stop"), "signal": st.get("signal", ""), "currency": st.get("currency")})
+        h.update({"quantity": p["quantity"], "avg_price": p["avg_price"], "price": p["price"],
+                  "value": round(p["value"], 2), "pnl": round(p["pnl"], 2), "pnl_pct": round(pnl_pct, 4),
+                  "weight": round(p["value"] / total, 4)})
+        stop, px = h.get("stop"), (yahoo or {}).get(t)
+        if stop and px and px <= stop and h.get("action") != "exit":
+            h["action"] = "exit"
+            h["headline"] = f"Below its stop now ({px:,.2f} vs {stop:,.2f}): the trade idea has failed"
+            h["intraday_stop"] = True
+        out.append(h)
+    order = {"exit": 0, "trim": 1, "add": 2, "hold": 3}
+    out.sort(key=lambda x: (order.get(x["action"], 3), -x["value"]))
+    cats = {}
+    for h in out:
+        cats[h.get("category", "Other")] = cats.get(h.get("category", "Other"), 0) + h["value"] / total
+    def risk_of(h):
+        px = (yahoo or {}).get(h["ticker"]) or h.get("close")
+        return max(0.0, (px - h["stop"]) / px) * h["value"] if px else 0.0
+    risk = sum(risk_of(h) for h in out if h.get("stop") and h.get("sleeve") != "core")
+    pf.update({"holdings": out, "total": round(total, 2), "invested": round(invested, 2), "cash": round(cash, 2),
+               "pnl": round(sum(p["pnl"] for p in positions), 2), "risk_to_stops": round(risk, 2),
+               "risk_pct": round(risk / total, 4),
+               "categories": [{"category": c, "weight": round(w, 4)} for c, w in sorted(cats.items(), key=lambda x: -x[1])],
+               "core_value": round(sum(h["value"] for h in out if h.get("sleeve") == "core"), 2),
+               "swing_value": round(sum(h["value"] for h in out if h.get("sleeve") != "core"), 2),
+               "stops": {h["ticker"]: h.get("stop") for h in out if h.get("stop")},
+               "updated": now_iso})
+    return pf

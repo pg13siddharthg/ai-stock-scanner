@@ -1427,7 +1427,7 @@ function renderPortfolio(pf){
       ${pf.warnings.map(w => `<div class="note" style="margin-top:8px">⚠️ ${esc(w)}</div>`).join("")}
       <h4 style="margin:12px 0 6px;font-size:12px;text-transform:uppercase;letter-spacing:.05em;color:var(--muted)">Where your money is</h4>
       <div class="wgrid">${cats}</div>
-      <div class="ft">As of the evening scan on ${fmtDate(pf.date)}. Suggestions are discipline rules, not forecasts: the scanner hasn't shown it can pick winners within this list.
+      <div class="ft">${pf.updated ? `Positions and cash from Trading 212 at ${new Date(pf.updated).toLocaleTimeString("en-GB", {hour: "2-digit", minute: "2-digit"})} (your time); stops and signals from the evening scan on ${fmtDate(pf.date)}.` : `As of the evening scan on ${fmtDate(pf.date)}.`} Suggestions are discipline rules, not forecasts: the scanner hasn't shown it can pick winners within this list.
       <a href="#" id="pf-lock">Lock</a></div></div>
     <div id="optimiser"></div>
     <div class="pfh-list">${hs}</div>`;

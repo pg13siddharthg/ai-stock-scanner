@@ -101,6 +101,7 @@ def run(args):
     holdings = parse_holdings(os.environ.get("HOLDINGS", ""))
     # your Trading 212 holdings, with the trailing stops worked out at the last evening scan
     pf_path, passphrase = Path("docs/portfolio.enc.json"), os.environ.get("PORTFOLIO_PASSPHRASE", "")
+    pf = None
     if pf_path.exists() and passphrase and not args.demo:
         try:
             from .portfolio import decrypt
@@ -116,6 +117,7 @@ def run(args):
                                                      "signal": h.get("signal", ""), "top_pick": False, "private": True}
         except Exception as e:
             log.warning("Couldn't read the portfolio file: %s", e)
+    live = None
     if not args.demo and os.environ.get("T212_API_KEY"):
         try:
             from . import t212
@@ -123,6 +125,7 @@ def run(args):
             from .main import RENAMED
             for p_ in (live or {}).get("positions", []):
                 holdings.setdefault(RENAMED.get(p_["ticker"], p_["ticker"]), p_["avg_price"])  # anything bought today
+
         except Exception as e:
             log.warning("Trading 212: %s", e)
     tickers = sorted(set(latest["stocks"]) | set(holdings) | {"QQQ"})
@@ -141,6 +144,18 @@ def run(args):
             qqq_prev = float(q["Close"].iloc[-2]) if q is not None and len(q) > 1 else None
 
     now = datetime.now(timezone.utc)
+    # keep the dashboard's portfolio current through the day (still encrypted; nothing printed).
+    # Stops are checked against the same Yahoo prices they were set from, so units always match.
+    if live and pf is not None and passphrase:
+        try:
+            from . import core
+            from .main import RENAMED
+            from .portfolio import encrypt, refresh_intraday
+            pf = refresh_intraday(pf, live, latest, RENAMED, core.ETF, now.isoformat(timespec="minutes"), prices)
+            pf_path.write_text(json.dumps(encrypt(pf, passphrase)))
+            log.info("Portfolio refreshed from Trading 212")
+        except Exception as e:
+            log.warning("Portfolio refresh skipped: %s", type(e).__name__)
     LIVE.parent.mkdir(exist_ok=True)
     LIVE.write_text(json.dumps({
         "updated": now.isoformat(timespec="minutes"), "scan_date": latest["date"],
