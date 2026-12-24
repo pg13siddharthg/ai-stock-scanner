@@ -134,6 +134,28 @@ The scanner replays about 10 years of daily data (where a stock has that much) t
 
 All results are on the dashboard under Learning engine, and saved in `data/engine_model.json`.
 
+## Contesting a call
+
+Open any stock and tap **Workings**. It shows the scanner's actual arithmetic:
+
+1. **Chart score**: each of the 5 parts with its raw inputs, the rule it met, its points and its learned weight.
+2. **Fundamental score**: each analyst input, its value and its points.
+3. **Composite**: the sum written out.
+4. **Signal grid**, with today's cell highlighted.
+5. **Checklist**, with where each rule comes from: tested and helped, tested with no clear effect, or untested.
+6. **Evidence**, kept separate: this stock's own past setups with today's plan, all stocks pooled, cost sensitivity and signal health.
+7. **What would change the call**: the levels and scores that would flip it.
+8. **What if…**: switch rules off and see the call recalculated (nothing is saved).
+
+**🙋 I disagree** saves your own call on this device. After about 10 trading days it's scored against the scanner's in "Your calls vs the scanner" (export as CSV).
+**💬 Ask Claude about this** copies the full workings and opens Claude with them, so you can argue it through. If the message box opens empty, paste.
+
+### Realistic testing
+Every test now buys at the **next day's open**, skips the trade if it opens above the buy-up-to price (or below the stop), sells at the open if it gaps through the stop, and takes off costs (0.4% US, 0.7% UK per round trip). Results are in R: 1R = the planned loss at the stop.
+
+### Paper trades
+Every top pick is followed forward with exactly the plan on its card (data/paper_trades.csv, public picks only). The card under 🧠 Learning engine shows fill rate, win rate and average R. This is the honest test: nothing in it was fitted to the past.
+
 ## Your Trading 212 portfolio (optional)
 
 The scanner can read your Trading 212 positions (Invest or Stocks ISA) and suggest an action for each:
@@ -164,6 +186,65 @@ Privacy and security:
   guesses your topic name can read them, so keep the topic long and random.
 - Turn on two-factor sign-in for GitHub. Anyone who controls your GitHub account could read the secrets
   by changing the workflow; with a read-only key they still couldn't trade.
+
+### Portfolio optimiser (inside My portfolio)
+After you unlock My portfolio:
+- **Goal:** +25% on all the money you've put in, by default. Open "Goal settings" to set the start value and date, and record each top-up as a deposit so it isn't counted as profit. It's saved on your device only.
+- **Time to goal:** a rough simulation using the realistic test's spread of results. A table shows how more risk per trade changes both the time and the dips. The goal never raises your risk limits.
+- **Today's action plan:** sells first, then new top picks sized to your risk, then adds on dips, and a "sell X to fund Y" suggestion when cash is short. Limits: your risk per trade (Trade plan settings), 6% total risk, 25% per stock, 40% per category, and some cash kept back depending on the market mood.
+- **Pain threshold:** once a position's best gain reaches 1R, it warns when 15% of that gain has been given back and sells at 20%. On small gains it always allows at least one normal day's move, and it never sells below the buy price. The hourly watch alerts you when the lock breaks. For the whole account, new buys pause if it gives back 20% of its best gain or drops 10% from its peak.
+
+### Core + swing
+The portfolio has two pots:
+- **🌳 Core (up to 60%)**: long holds from the **master core list**. That's the 8 best qualifiers by 6-month momentum (skipping the last month), re-ranked every day. To qualify, a stock must be up over 6 months, above its 200-day average, and have fundamentals that aren't negative.
+  - **Opportunistic buying.** A master-list stock is bought only when it offers a good entry, a third of its share at a time:
+    - a pullback into its buy zone (between its 20- and 50-day averages)
+    - oversold (RSI 40 or lower)
+    - a sharp 5-day dip
+    - or it passes every swing check that day
+
+    All of these only count while it stays above its 200-day average, and never in earnings week. The hourly watch alerts you when a master-list stock dips into its buy zone.
+  - **The 60% is a ceiling, not a target.** The pot grows as opportunities come. Swing trades can borrow half of the unused core room.
+  - **Selling.** Core holds sell if the trend breaks (a close 3% under the 200-day average), fundamentals turn negative, or the profit lock triggers. The lock arms at +15% and sells after 20% of the best gain is given back, but always allows about 3 normal days' moves. Faded momentum gets swapped out at the monthly review.
+- **⚡ Swing**: short trades with the existing rules, sized by your risk per trade and capped at 6% total swing risk. Master-list stocks are always handled as core.
+
+**One decision engine.** Sells come first. Then every buy idea (core tranches, core top-ups, swing buys, swing adds) gets one conviction score from 0 to 100 and competes for the same cash under the same limits. Ideas that don't get money are listed with the reason, and the holding cards and stock list show the same verdict.
+
+Which holdings count as core is decided automatically and remembered inside the encrypted file. To choose them yourself, add an optional secret `CORE_TICKERS` (e.g. `NVDA,TSM`). `CORE_COUNT` changes the number of core slots (default 4).
+
+### Fundamental trends
+The Fundamentals tab now shows a **Trajectory** section:
+- a plain-English read
+- 4 years of revenue, margins, EPS and free cash flow
+- quarterly margins and revenue growth
+- how the analysts' price target has moved, built from the weekly snapshots
+
+**Live financials** opens TradingView's free fundamentals panel (full statements and ratios), so you can check the numbers yourself.
+
+### Fair momentum test (version 2)
+**Actions → Momentum test → Run workflow** (a few minutes). It changes nothing in the scanner; the report appears at `…/ai-stock-scanner/momentum-test.html`.
+
+How it works: predefined hypotheses, each changing one thing from the baseline (6-month momentum, top 4, monthly, trend filter, bought at once). It tests:
+- signals: 6-month, 6+12-month blended, 12-minus-1-month, and volatility-adjusted
+- entries: at once, staggered, a dip with a deadline, and a dip with no deadline
+- exits: fade, trend break and profit lock, each one alone and all together
+- 4, 6, 8 or 12 holdings
+- equal vs inverse-volatility sizing
+- the universe: fair, point-in-time (`ai_since.csv`, which is a judgement call you can edit), or today's list only
+- the live core rule and two candidates chosen in advance
+- dependence on the biggest winners
+- core shares of 20–60%, with the rest in cash or in equal-weight AI
+- walk-forward selection, rolling 12, 24 and 36-month results, and a bias audit with a look-ahead check
+
+2023 onwards counts as already examined, so results there are exploratory.
+
+### Frozen core benchmark
+From the first daily scan after this update, three core rules are followed forward with real prices and can't be tuned afterwards:
+- the v1 baseline
+- candidate A (blended, 8 stocks, inverse-volatility)
+- equal weight
+
+Records are kept in `data/core_paper.csv`. This is the clean test the backtests can no longer give.
 
 ## Everyday use
 

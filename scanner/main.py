@@ -21,7 +21,7 @@ import pandas as pd
 import json
 
 from . import core as sleeve_core
-from . import changes, engine, paper, fundamental, market, portfolio, report, research, scorecard, signals, technical
+from . import changes, core_paper, engine, paper, fundamental, market, portfolio, report, research, scorecard, signals, technical
 from .data import BENCHMARKS, parse_date
 
 logging.basicConfig(level=logging.INFO, format="%(levelname)s %(message)s")
@@ -269,10 +269,12 @@ def run(args) -> pd.DataFrame:
         report.append_history(df, "data/history.csv", today)
     card = scorecard.build("data/history.csv", prices) if not args.demo else demo_scorecard()
     papers = paper.update(df, hists, plan, today, save=not args.demo)
+    core_bench = core_paper.update({t: hists[t] for t in df["ticker"] if t in hists},
+                                   dict(zip(universe["ticker"], universe["market"])), fx, today, save=not args.demo)
     meta = {
         "engine": {k: model.get(k) for k in ("version", "weights", "trained", "promoted_on",
                                                "last_check", "history")},
-        "scorecard": card, "paper": papers, "costs": research.COSTS, "ceiling_atr": research.CEILING_ATR,
+        "scorecard": card, "paper": papers, "core_bench": core_bench, "costs": research.COSTS, "ceiling_atr": research.CEILING_ATR,
         "weights": weights, "core_count": core_count, "tw_rules": technical.WORKINGS_RULES, "fw_rules": fundamental.BREAKDOWN_RULES,
         "mood": mood, "fx_gbpusd": fx_gbpusd, "health": health, "max_picks": max_picks,
         "pause_reason": pause_reason, "rules": rules, "plan": plan,
