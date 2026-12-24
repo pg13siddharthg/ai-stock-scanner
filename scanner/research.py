@@ -69,7 +69,7 @@ def build_frame(hists: dict[str, pd.DataFrame], weights: dict, categories: dict[
     for t, h in hists.items():
         d = h[PARTS + ["rsi", "Close", "sma20"]].copy()
         d["score"] = sum(h[p] * weights.get(p, 1.0) for p in PARTS)
-        d["fwd"] = h["Close"].shift(-HORIZON) / h["Close"] - 1
+        d["fwd"] = h["Close"].shift(-HORIZON) / h["Open"].shift(-1) - 1  # bought at the next open
         d["ext"] = h["Close"] / h["sma20"] - 1
         d["ticker"], d["category"] = t, categories.get(t, "")
         frames.append(d.dropna(subset=PARTS + ["rsi", "sma20"]))
@@ -235,46 +235,69 @@ def _paths(hists: dict[str, pd.DataFrame], entries: pd.DataFrame, max_days: int,
     return c0, a0, O, H, L, C, U / u0[:, None] - 1
 
 
-def simulate(c0, a0, O, H, L, C, stop_mult, target_r, T, UR=None, trailing=False):
-    """Returns each trade's return, and (if UR is given) its return minus the list's over the same days.
+# Trading costs per round trip, as a share of the trade (Trading 212, GBP account):
+#   US shares: ~0.15% currency fee each way + ~0.1% spread  = ~0.4%
+#   UK shares: 0.5% stamp duty on the purchase + ~0.2% spread = ~0.7%
+COSTS = {"US": 0.004, "UK": 0.007}
+CEILING_ATR = 0.25   # the dashboard's "buy up to" = signal close + 0.25 x ATR
 
-    trailing=True: the stop follows the highest close so far, staying stop_mult x ATR below it
-    (it only ever moves up). target_r=None: no profit target, exit only by stop or time limit."""
-    ok = ~np.isnan(C[:, T - 1])
+
+def simulate(c0, a0, O, H, L, C, stop_mult, target_r, T, UR=None, trailing=False, cost=None):
+    """Replays the plan exactly as the dashboard shows it, as you could actually trade it.
+
+    The scan runs after the close, so the earliest entry is the NEXT session's open. If it opens above
+    the buy-up-to price (or at/below the stop) the trade is skipped: a missed fill. The stop and target
+    are the levels shown on the card, set from the signal day's close. Day 0 of the paths is the entry
+    day. A gap through the stop sells at the open. Costs are taken off every trade.
+
+    Returns a dict of arrays for filled trades (ret = net return, r = net result in R, where 1R is the
+    planned risk, x = net return minus the list over the same days) and the fill rate."""
+    ok = ~np.isnan(C[:, T - 1]) & ~np.isnan(O[:, 0])
     c0, a0, O, H, L, C = c0[ok], a0[ok], O[ok, :T], H[ok, :T], L[ok, :T], C[ok, :T]
+    cost = (np.zeros(len(ok)) if cost is None else np.asarray(cost))[ok]
+    URk = UR[ok] if UR is not None else None
     risk = stop_mult * a0
-    stop0 = c0 - risk
+    stop0, ceiling = c0 - risk, c0 + CEILING_ATR * a0
+    entry = O[:, 0]
+    filled = (entry <= ceiling) & (entry > stop0)
+    n_signals = len(entry)
+    c0, a0, O, H, L, C, risk, stop0, entry, cost = (v[filled] for v in (c0, a0, O, H, L, C, risk, stop0, entry, cost))
+    if URk is not None:
+        URk = URk[filled]
     tgt = c0 + (target_r if target_r else np.inf) * risk
     if trailing:
-        peak = np.maximum.accumulate(np.concatenate([c0[:, None], C[:, :T - 1]], axis=1), axis=1)
-        stopM = np.maximum(stop0[:, None], peak - risk[:, None])
+        prev_close = np.concatenate([entry[:, None], C[:, :T - 1]], axis=1)
+        stopM = np.maximum(stop0[:, None], np.maximum.accumulate(prev_close, axis=1) - risk[:, None])
     else:
         stopM = np.repeat(stop0[:, None], T, axis=1)
-    stop = stopM  # per-day stop level
     hs, ht = L <= stopM, H >= tgt[:, None]
     ds = np.where(hs.any(1), hs.argmax(1), T)
     dt = np.where(ht.any(1), ht.argmax(1), T)
-    rows = np.arange(len(c0))
+    rows = np.arange(len(entry))
     exit_px = C[:, T - 1].copy()
     s_first = (ds <= dt) & (ds < T)            # same day: assume the stop came first (cautious)
     t_first = (dt < ds) & (dt < T)
-    o = O[rows, np.minimum(ds, T - 1)]
-    sd = stop[rows, np.minimum(ds, T - 1)]
-    exit_px[s_first] = np.minimum(o[s_first], sd[s_first])       # gapped below the stop: sold at the open
+    o, sd = O[rows, np.minimum(ds, T - 1)], stopM[rows, np.minimum(ds, T - 1)]
+    exit_px[s_first] = np.minimum(o[s_first], sd[s_first])      # gapped below the stop: sold at the open
     o = O[rows, np.minimum(dt, T - 1)]
     exit_px[t_first] = np.maximum(o[t_first], tgt[t_first])
-    ret = exit_px / c0 - 1
-    if UR is None:
-        return ret
-    day = np.where(s_first, ds, np.where(t_first, dt, T - 1))
-    return ret, ret - UR[ok][rows, day]
+    ret = exit_px / entry - 1 - cost
+    r_mult = ret * entry / risk
+    out = {"ret": ret, "r": r_mult, "signals": n_signals, "filled": int(filled.sum())}
+    if URk is not None:
+        day = np.where(s_first, ds, np.where(t_first, dt, T - 1))
+        out["x"] = ret - URk[rows, day]
+    return out
 
 
-def _stats(r: np.ndarray, x: np.ndarray) -> dict:
+def _stats(sim: dict) -> dict:
+    r, x = sim["ret"], sim.get("x", sim["ret"] * 0)
+    base = {"signals": sim["signals"], "fill_rate": round(sim["filled"] / sim["signals"], 3) if sim["signals"] else None}
     if not len(r):
-        return {"trades": 0, "expectancy": 0.0, "vs_list": 0.0}
+        return {**base, "trades": 0, "expectancy": 0.0, "vs_list": 0.0, "avg_r": 0.0}
     w, l = r[r > 0], r[r <= 0]
-    return {"trades": int(len(r)), "win_rate": round(float(len(w) / len(r)), 3),
+    return {**base, "avg_r": round(float(sim["r"].mean()), 3),
+            "trades": int(len(r)), "win_rate": round(float(len(w) / len(r)), 3),
             "avg_win": round(float(w.mean()), 4) if len(w) else 0.0,
             "avg_loss": round(float(l.mean()), 4) if len(l) else 0.0,
             "expectancy": round(float(r.mean()), 4),
@@ -282,7 +305,34 @@ def _stats(r: np.ndarray, x: np.ndarray) -> dict:
             "beat_list": round(float((x > 0).mean()), 3)}
 
 
-def plan_test(hists: dict[str, pd.DataFrame], f: pd.DataFrame, current: dict | None = None) -> dict:
+def ticker_evidence(hists: dict[str, pd.DataFrame], plan: dict, markets: dict) -> dict:
+    """For each stock: how the CURRENT plan did on its own past bullish setups (chart score newly +2
+    or more), traded realistically with costs. This is per-stock evidence, kept separate from the
+    pooled test across the whole list."""
+    idx = list_index(hists)
+    T = plan["time_limit"]
+    out = {}
+    for t, h in hists.items():
+        s_ = h["tech_score"]
+        new = (s_ >= BASE_MIN_SCORE) & (s_.shift(1) < BASE_MIN_SCORE)
+        dates = s_.index[new.fillna(False).to_numpy()][:-1]
+        dates = [d for d in dates if h.index.get_loc(d) < len(h) - T - 1 and pd.notna(h.at[d, "atr"])]
+        if len(dates) < 3:
+            out[t] = {"trades": 0, "signals": len(dates)}
+            continue
+        ent = pd.DataFrame({"ticker": t, "date": dates})
+        c0, a0, O, H, L, C, UR = _paths({t: h}, ent, T, idx)
+        cost = np.full(len(ent), COSTS.get(markets.get(t, "US"), 0.004))
+        sim = simulate(c0, a0, O, H, L, C, plan["stop_mult"], plan["target_r"], T, UR,
+                       plan.get("trailing", False), cost)
+        st = _stats(sim)
+        st["since"] = str(pd.Timestamp(dates[0]).date())
+        out[t] = st
+    return out
+
+
+def plan_test(hists: dict[str, pd.DataFrame], f: pd.DataFrame, current: dict | None = None,
+              markets: dict | None = None) -> dict:
     picks = pick(f, {})
     picks = picks.sort_values(["ticker", "date"])
     # only count a trade when a stock newly becomes a pick (not every day it stays one)
@@ -294,13 +344,15 @@ def plan_test(hists: dict[str, pd.DataFrame], f: pd.DataFrame, current: dict | N
     if len(entries) < 200:
         return {"plan": dict(current or DEFAULT_PLAN), "note": "not enough trades to test"}
     c0, a0, O, H, L, C, UR = _paths(hists, entries, max(GRID_TIME), list_index(hists))
+    cost = np.array([COSTS.get((markets or {}).get(t, "US"), 0.004) for t in entries["ticker"]])
     split = dates[-TEST_DAYS] if len(dates) > TEST_DAYS + 500 else dates[len(dates) // 2]
     is_test = entries["date"].to_numpy() >= split
 
-    def run(p, mask):
-        r, x = simulate(c0[mask], a0[mask], O[mask], H[mask], L[mask], C[mask],
-                        p["stop_mult"], p["target_r"], p["time_limit"], UR[mask], p.get("trailing", False))
-        return _stats(r, x)
+    def run(p, mask, cost_mult=1.0):
+        sim = simulate(c0[mask], a0[mask], O[mask], H[mask], L[mask], C[mask],
+                       p["stop_mult"], p["target_r"], p["time_limit"], UR[mask], p.get("trailing", False),
+                       cost[mask] * cost_mult)
+        return _stats(sim)
 
     grid = []
     combos = [{"stop_mult": s, "target_r": t, "time_limit": T, "trailing": tr_}
@@ -315,10 +367,19 @@ def plan_test(hists: dict[str, pd.DataFrame], f: pd.DataFrame, current: dict | N
     best_test, cur_test = run(best, is_test), run(current, is_test)
     adopt = best != current and best_test["vs_list"] >= cur_test["vs_list"]
     chosen = best if adopt else current
+    sim_c = simulate(c0[is_test], a0[is_test], O[is_test], H[is_test], L[is_test], C[is_test],
+                     chosen["stop_mult"], chosen["target_r"], chosen["time_limit"], UR[is_test],
+                     chosen.get("trailing", False), cost[is_test])
+    # the spread of results in R (2.5% steps), for the goal simulator on the dashboard
+    r_q = [round(float(v), 3) for v in np.quantile(sim_c["r"], np.linspace(0.0125, 0.9875, 40))] if len(sim_c["r"]) else []
     return {
+        "r_quantiles": r_q,
         "plan": chosen, "adopted_new": bool(adopt), "candidate": best,
         "candidate_test": best_test, "current_test": cur_test,
         "chosen_all": run(chosen, np.ones(len(entries), bool)),
+        # how sensitive the result is to costs: none, the estimate, and double the estimate
+        "cost_sensitivity": {k: run(chosen, is_test, m)["vs_list"] for k, m in (("none", 0), ("estimate", 1), ("double", 2))},
+        "realistic": True,
         "chosen_test": best_test if adopt else cur_test,
         "test_from": str(pd.Timestamp(split).date()), "entries": int(len(entries)),
         "grid_size": len(grid),
@@ -375,8 +436,12 @@ def _verdict(t, years_share, recent):
     return "no edge"
 
 
+LAB_COST = 0.005  # average round-trip cost across US and UK names
+
+
 def momentum_lab(hists) -> dict:
     close = _close_panel(hists)
+    opn = pd.concat({t: h["Open"] for t, h in hists.items()}, axis=1).reindex(close.index).ffill(limit=3)
     sigs = _momentum_signals(hists, close)
     dates = close.index
     recent_from = dates[-1] - pd.Timedelta(days=3 * 365)
@@ -384,8 +449,9 @@ def momentum_lab(hists) -> dict:
     for key, label in MOMENTUM.items():
         sig = sigs[key]
         for H in (21, 63):
-            fwd = close.shift(-H) / close - 1
+            fwd = close.shift(-H) / opn.shift(-1) - 1   # bought at the next open after the signal
             ex, spread, when = [], [], []
+            prev_top = set()
             for i in range(252, len(dates) - H, H):
                 d = dates[i]
                 s, f = sig.loc[d], fwd.loc[d]
@@ -394,7 +460,9 @@ def momentum_lab(hists) -> dict:
                     continue
                 s, f = s[ok], f[ok]
                 top, bot = s.nlargest(LAB_TOP).index, s.nsmallest(LAB_TOP).index
-                ex.append(float(f[top].mean() - f.mean()))
+                turnover = len(set(top) - prev_top) / LAB_TOP  # only changed names cost anything
+                prev_top = set(top)
+                ex.append(float(f[top].mean() - f.mean() - turnover * LAB_COST))
                 spread.append(float(f[top].mean() - f[bot].mean()))
                 when.append(d)
             if len(ex) < 12:
@@ -456,7 +524,7 @@ def mood_timing_lab(hists, indexes) -> dict:
     recent_from = r.index[-1] - pd.Timedelta(days=3 * 365)
     rows = []
     for key, (label, e) in exposures.items():
-        sr = e * r  # cash earns nothing here, a slightly harsh assumption for the timed versions
+        sr = e * r - e.diff().abs().fillna(0) * LAB_COST / 2  # cash earns nothing; each switch costs
         rows.append({"key": key, "label": label, "invested": round(float(e.mean()), 3),
                      **_perf(sr), "recent": _perf(sr[sr.index >= recent_from])})
     return {"from": str(r.index[0].date()), "to": str(r.index[-1].date()), "rows": rows}

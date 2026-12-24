@@ -38,6 +38,9 @@ def _num(d: dict, *words):
     return None
 
 
+GIVEBACK_WARN, GIVEBACK_ACT = 0.15, 0.20   # your pain threshold: share of the best gain given back
+
+
 def manage(t212: dict, df: pd.DataFrame, hists: dict[str, pd.DataFrame], plan: dict, today: date) -> dict:
     rows = df.set_index("ticker")
     positions = t212["positions"]
@@ -73,14 +76,29 @@ def manage(t212: dict, df: pd.DataFrame, hists: dict[str, pd.DataFrame], plan: d
         atr_entry = float(since["atr"].iloc[0]) if len(since) and pd.notna(since["atr"].iloc[0]) else atr
         initial = p["avg_price"] - k * atr_entry
         trailing = peak - k * atr if plan.get("trailing") else initial
-        stop = max(initial, trailing, close * 0.01)
+        # profit lock (your pain threshold): once the best gain reaches 1R, don't give back more than
+        # 20% of it (warning at 15%). Adaptive: on small gains it allows at least a normal day's move
+        # (1 ATR) of breathing room, and it never drops below the buy price.
+        gain_peak = peak - p["avg_price"]
+        armed = atr_entry > 0 and gain_peak >= k * atr_entry
+        lock = warn_lvl = None
+        giveback = (peak - close) / gain_peak if gain_peak > 0 else 0.0
+        if armed:
+            lock = max(p["avg_price"], min(p["avg_price"] + (1 - GIVEBACK_ACT) * gain_peak, peak - atr))
+            warn_lvl = max(p["avg_price"], min(p["avg_price"] + (1 - GIVEBACK_WARN) * gain_peak, peak - 0.75 * atr))
+        stop = max(initial, trailing, lock or 0.0, close * 0.01)
         days_held = int(len(since)) - 1 if len(since) else 0
         r_mult = (close - p["avg_price"]) / (k * atr_entry) if atr_entry else 0.0
         risk_gbp = max(0.0, (close - stop) / close) * p["value"]
         risk_total += risk_gbp
         h.update({"category": cat, "signal": r["signal"], "stop": round(stop, 2),
+                  "composite": float(r["composite"]), "atr": atr, "top_pick": bool(r.get("top_pick", False)),
                   "close": close, "sma20": float(r["sma20"]),
-                  "stop_kind": "trailing" if plan.get("trailing") and trailing > initial else "initial",
+                  "stop_kind": ("profit lock" if lock and lock >= max(initial, trailing)
+                                else "trailing" if plan.get("trailing") and trailing > initial else "initial"),
+                  "peak": round(peak, 4), "peak_gain_pct": round(gain_peak / p["avg_price"], 4) if p["avg_price"] else 0.0,
+                  "giveback": round(giveback, 3), "lock": round(lock, 4) if lock else None,
+                  "lock_warn": round(warn_lvl, 4) if warn_lvl else None, "lock_armed": bool(armed),
                   "stop_gap": round(stop / close - 1, 4), "days_held": days_held,
                   "r_multiple": round(r_mult, 2), "risk_to_stop": round(risk_gbp, 2),
                   "currency": r["currency"], "next_earnings": r.get("next_earnings") or ""})
@@ -89,7 +107,11 @@ def manage(t212: dict, df: pd.DataFrame, hists: dict[str, pd.DataFrame], plan: d
         ext = close / float(r["sma20"]) - 1 if r["sma20"] else 0.0
         target = plan.get("target_r")
         # --- exit
-        if close <= stop:
+        if armed and close <= lock:
+            action, headline = "exit", (f"Pain threshold hit: gave back {giveback:.0%} of its best gain "
+                                        f"(peak {peak:,.2f}). " + ("Lock in the rest" if giveback < 1
+                                        else "The whole gain is gone: get out before it becomes a real loss"))
+        elif close <= stop:
             action, headline = "exit", f"Closed below its {h['stop_kind']} stop ({stop:,.2f})"
         elif r["signal"] == EXIT:
             action, headline = "exit", "Signal turned to Exit: weak chart and weak fundamentals"
@@ -115,6 +137,15 @@ def manage(t212: dict, df: pd.DataFrame, hists: dict[str, pd.DataFrame], plan: d
             if r.get("buy_below"):
                 reasons.append(f"Stretched: wait for it to drop below {r['buy_below']:g} before adding.")
 
+        if armed and close <= warn_lvl and action != "exit":
+            h["pain_warning"] = True
+            reasons.insert(0, f"⚠️ Pain warning: it has given back {giveback:.0%} of its best gain. "
+                              f"It sells at {lock:,.2f} (the profit lock) if it keeps falling.")
+            if action == "hold":
+                headline = f"Pain warning: gave back {giveback:.0%} of its best gain"
+        elif armed:
+            reasons.append(f"Profit lock armed at {lock:,.2f}: keeps at least {1 - GIVEBACK_ACT:.0%} of the best gain "
+                           f"(peak {peak:,.2f}, given back {max(giveback, 0):.0%} so far).")
         if r["signal"] == EARN or (r.get("next_earnings") and 0 <= (date.fromisoformat(r["next_earnings"]) - today).days <= 7):
             when = date.fromisoformat(r["next_earnings"]).strftime("%a %-d %b") if r.get("next_earnings") else "soon"
             reasons.append(f"Results due {when}: decide now whether to hold through them. They can move the price 10%+ either way.")
@@ -174,10 +205,12 @@ def alert_lines(pf: dict) -> list[str]:
     icon = {"exit": "🔴 EXIT", "trim": "🟡 TRIM", "add": "🟢 ADD", "hold": "⚪ HOLD"}
     lines = ["📌 YOUR PORTFOLIO"]
     for h in pf["holdings"]:
-        if h["action"] != "hold" or any("Results due" in x for x in h["reasons"]):
+        if h["action"] != "hold" or h.get("pain_warning") or any("Results due" in x for x in h["reasons"]):
             extra = " ⚠️ results soon" if h["ticker"] in pf["earnings"] else ""
-            lines.append(f"{icon[h['action']]} {h['ticker']}: {h['headline']}{extra}")
-    holds = [h["ticker"] for h in pf["holdings"] if h["action"] == "hold" and h["ticker"] not in pf["earnings"]]
+            tag = "🟠 PAIN" if h.get("pain_warning") and h["action"] == "hold" else icon[h["action"]]
+            lines.append(f"{tag} {h['ticker']}: {h['headline']}{extra}")
+    holds = [h["ticker"] for h in pf["holdings"] if h["action"] == "hold" and not h.get("pain_warning")
+             and h["ticker"] not in pf["earnings"]]
     if holds:
         lines.append("⚪ Hold: " + ", ".join(holds))
     lines += [f"⚠️ {w}" for w in pf["warnings"]]

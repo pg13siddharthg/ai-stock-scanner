@@ -20,7 +20,8 @@ import pandas as pd
 
 import json
 
-from . import backtest, changes, engine, fundamental, market, portfolio, report, research, scorecard, signals, technical
+from . import core as sleeve_core
+from . import changes, engine, paper, fundamental, market, portfolio, report, research, scorecard, signals, technical
 from .data import BENCHMARKS, parse_date
 
 logging.basicConfig(level=logging.INFO, format="%(levelname)s %(message)s")
@@ -135,10 +136,12 @@ def run(args) -> pd.DataFrame:
     cats = dict(zip(universe["ticker"], universe["category"]))
     frame = research.build_frame(core, weights, cats)
     health = research.health(frame)
-    if model.get("trained") != before or not model.get("audit") or not model.get("lab") or args.demo:
+    stale_research = not (model.get("plan_test") or {}).get("r_quantiles")  # re-test once with costs + next-day entry
+    if model.get("trained") != before or not model.get("audit") or not model.get("lab") or stale_research or args.demo:
         log.info("Testing the rules and the trade plan on history...")
         model["audit"] = research.audit(frame, indexes, research.breadth_series(core))
-        model["plan_test"] = research.plan_test(core, frame, (model.get("plan_test") or {}).get("plan"))
+        model["plan_test"] = research.plan_test(core, frame, (model.get("plan_test") or {}).get("plan"),
+                                                dict(zip(universe["ticker"], universe["market"])))
         model["lab"] = {"momentum": research.momentum_lab(core),
                         "mood_timing": research.mood_timing_lab(core, indexes)}
         model["research_date"] = today.isoformat()
@@ -148,6 +151,9 @@ def run(args) -> pd.DataFrame:
     plan = (model.get("plan_test") or {}).get("plan") or dict(research.DEFAULT_PLAN)
     log.info("Signal health: %s; rules off: %s; plan %s", health["state"],
              [k for k, on in rules.items() if not on] or "none", plan)
+
+    markets = dict(zip(universe["ticker"], universe["market"]))
+    evidence = research.ticker_evidence(hists, plan, markets)
 
     mood = market.read(indexes, core)
     caps = {"mood": mood["max_picks"] if rules.get("market_mood", True) else 5,
@@ -159,6 +165,7 @@ def run(args) -> pd.DataFrame:
     fx_gbpusd = round(float(fx.dropna().iloc[-1]), 4) if fx is not None and len(fx.dropna()) else 1.27
     log.info("Market mood: %s (%+d)", mood["state"], mood["score"])
 
+    core_count = int(os.environ.get("CORE_COUNT") or sleeve_core.DEFAULT_COUNT)
     rows, skipped = [], [t for t in tickers if t not in prices and t not in extras]
     for _, u in universe.iterrows():
         t = u["ticker"]
@@ -173,7 +180,6 @@ def run(args) -> pd.DataFrame:
         fund_score, fund_reasons, fund_found = fundamental.score(f)
         nxt = parse_date(f.get("next_earnings"))
         tech_score = float(last["tech_score"])
-        bt = backtest.setup_stats(hist)
         close, prev = float(last["Close"]), float(hist["Close"].iloc[-2])
         stop = close - plan["stop_mult"] * float(last["atr"])
         rows.append({
@@ -199,13 +205,19 @@ def run(args) -> pd.DataFrame:
             "stop": round(stop, 2), "stop_pct": round((stop / close - 1) * 100, 1),
             "tech_reason": technical.describe(last),
             "fund_reason": "; ".join(fund_reasons) or "no analyst data",
+            "evidence": evidence.get(t) or {},
+            "tw": technical.workings(hist, bench.get(u["market"]), weights),
+            "fw": fundamental.breakdown(f),
+            "fund_raw": {k: f.get(k) for k in ("eps_rev_up30", "eps_rev_down30", "eps_trend_change_pct",
+                                              "last_surprise_pct", "upgrades30", "downgrades30",
+                                              "target_upside_pct", "insider_net_pct_6m")},
             "parts": {k[2:]: float(last[k]) for k in
                       ["t_trend", "t_macd", "t_momentum", "t_volume", "t_relative"]},
-            "bt_bucket": bt.get("bucket"), "bt_cases": bt.get("cases", 0),
-            "bt_win": bt.get("win_rate"), "bt_avg": bt.get("avg_ret"),
-            "bt_base": bt.get("base_win_rate"),
             "spark": [round(float(x), 2) for x in hist["Close"].tail(60)],
             "last_bar": hist.index[-1].date().isoformat(),
+            # 6-month momentum, skipping the last month: the strategy lab's best longer-hold signal
+            "m6_1": (round(float(hist["Close"].iloc[-22] / hist["Close"].iloc[-127] - 1), 4)
+                     if len(hist) >= 127 else None),
         })
 
     df_all = pd.DataFrame(rows)
@@ -216,6 +228,7 @@ def run(args) -> pd.DataFrame:
     held_extra = (signals.apply_quality_gate(df_all[is_extra].reset_index(drop=True), 0, rules, "")
                   if is_extra.any() else df_all.iloc[0:0])
     df = df.sort_values(["rank_overall", "ticker"]).reset_index(drop=True)
+    df, held_extra = sleeve_core.rank(df, held_extra, core_count)
     # category medians, so each stock's valuation and growth can be compared with its peers
     peer_keys = ["forwardPE", "priceToSalesTrailing12Months", "revenueGrowth",
                  "operatingMargins", "grossMargins", "enterpriseToEbitda"]
@@ -233,10 +246,12 @@ def run(args) -> pd.DataFrame:
         prune_csv("data/fundamentals_history.csv", set(universe.loc[~universe["ticker"].isin(extras), "ticker"]))
         report.append_history(df, "data/history.csv", today)
     card = scorecard.build("data/history.csv", prices) if not args.demo else demo_scorecard()
+    papers = paper.update(df, hists, plan, today, save=not args.demo)
     meta = {
         "engine": {k: model.get(k) for k in ("version", "weights", "trained", "promoted_on",
                                                "last_check", "history")},
-        "scorecard": card,
+        "scorecard": card, "paper": papers, "costs": research.COSTS, "ceiling_atr": research.CEILING_ATR,
+        "weights": weights, "core_count": core_count, "tw_rules": technical.WORKINGS_RULES, "fw_rules": fundamental.BREAKDOWN_RULES,
         "mood": mood, "fx_gbpusd": fx_gbpusd, "health": health, "max_picks": max_picks,
         "pause_reason": pause_reason, "rules": rules, "plan": plan,
         "audit": model.get("audit"), "plan_test": model.get("plan_test"), "lab": model.get("lab"),
@@ -262,9 +277,22 @@ def run(args) -> pd.DataFrame:
     pf_lines = None
     if t212_data:
         pf = portfolio.manage(t212_data, pd.concat([df, held_extra], ignore_index=True), hists, plan, today)
-        pf_lines = portfolio.alert_lines(pf)
+        enc = Path("docs/portfolio.enc.json")
         passphrase = os.environ.get("PORTFOLIO_PASSPHRASE", "") or ("demo" if args.demo else "")
+        prev_pf = {}
+        try:
+            prev_pf = portfolio.decrypt(json.loads(enc.read_text()), passphrase) if passphrase else {}
+        except Exception:
+            pass
+        pf = sleeve_core.manage(pf, pd.concat([df, held_extra], ignore_index=True), prev_pf.get("sleeves", {}),
+                         os.environ.get("CORE_TICKERS", ""), core_count)
+        pf_lines = portfolio.alert_lines(pf)
         if passphrase:
+            # a private daily record of the account value (for the goal tracker), carried inside the
+            # encrypted file: read last night's copy, add today, encrypt again
+            prev_hist = prev_pf.get("history", [])
+            day = {"date": today.isoformat(), "total": pf["total"], "invested": pf["invested"], "cash": pf["cash"]}
+            pf["history"] = [d for d in prev_hist if d.get("date") != day["date"]][-750:] + [day]
             Path("docs/portfolio.enc.json").write_text(json.dumps(portfolio.encrypt(pf, passphrase)))
         else:
             log.warning("No PORTFOLIO_PASSPHRASE set: portfolio shown in alerts only, not on the dashboard")

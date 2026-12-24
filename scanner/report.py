@@ -51,8 +51,9 @@ def append_history(df: pd.DataFrame, path: str, today: date) -> None:
 
 def _line(r) -> str:
     bt = ""
-    if r["bt_cases"] and r["bt_win"] is not None:
-        bt = f" | past 5d win {r['bt_win']:.0f}% ({r['bt_cases']})"
+    ev = r.get("evidence") or {}
+    if ev.get("trades", 0) >= 15:
+        bt = f" | this plan on its past setups: {ev['avg_r']:+.2f}R avg ({ev['trades']} trades)"
     why = ", ".join(r["tech_reason"].split(", ")[:2])
     return f"{r['ticker']} {r['composite']:+.1f}: {why}{bt}"
 

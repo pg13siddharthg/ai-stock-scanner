@@ -45,10 +45,12 @@ def quality_checks(r: dict, rules: dict | None = None) -> list[dict]:
     """
     rules = rules or {}
     ext = r["close"] / r["sma20"] - 1 if r.get("sma20") else None
+    # per-stock evidence: how the plan shown on the card did on this stock's own past setups,
+    # traded realistically (next-day entry, missed fills, costs)
+    ev = r.get("evidence") or {}
     has_edge = None
-    if r.get("bt_cases", 0) >= 30 and r.get("bt_win") is not None:
-        # within 2 points of an average day counts as noise, not a failure
-        has_edge = r["bt_win"] >= r["bt_base"] - 2
+    if ev.get("trades", 0) >= 15:
+        has_edge = ev["avg_r"] >= 0
     return [
         {"label": "Fundamentals clearly positive (fund score +1.5 or more)",
          "ok": r["fund_score"] >= 1.5, "detail": f"{r['fund_score']:+}"},
@@ -61,10 +63,10 @@ def quality_checks(r: dict, rules: dict | None = None) -> list[dict]:
         {"label": "Not stretched (within 10% of its 20-day average)",
          "ok": (None if ext is None else ext <= 0.10) if rules.get("not_stretched", True) else None,
          "detail": ("" if ext is None else f"{ext * 100:+.1f}% vs 20DMA") if rules.get("not_stretched", True) else OFF},
-        {"label": "Past setups like this did no worse than an average day",
+        {"label": "This plan hasn't lost money on this stock's past setups (after costs)",
          "ok": has_edge,
-         "detail": (f"{r['bt_win']:.0f}% up after 5 days vs {r['bt_base']:.0f}% on any day"
-                    if has_edge is not None else "not enough history")},
+         "detail": (f"{ev['trades']} past trades, average {ev['avg_r']:+.2f}R"
+                    if has_edge is not None else f"not enough history ({ev.get('trades', 0)} past trades)")},
         {"label": "Enough analyst coverage to trust the fundamentals",
          "ok": r["fund_inputs"] >= 3, "detail": f"{r['fund_inputs']} of 5 inputs found"},
         {"label": "No earnings in the next 7 days",

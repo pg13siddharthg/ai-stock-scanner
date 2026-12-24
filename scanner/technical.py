@@ -130,3 +130,45 @@ def describe(row: pd.Series) -> str:
     elif row["t_relative"] <= -0.7:
         bits.append("lagging benchmark")
     return ", ".join(bits)
+
+
+WORKINGS_RULES: dict = {}
+
+
+def workings(h: pd.DataFrame, bench_close: pd.Series | None, weights: dict) -> list[dict]:
+    """Each technical part written out: the raw values it looked at, the rule it met, its points,
+    the learned weight and what it contributed to the score. For the Workings tab."""
+    last, prev, ago3 = h.iloc[-1], h.iloc[-2], h.iloc[-4]
+    w = {p: float(weights.get(p, 1.0)) for p in PARTS}
+    f2 = lambda v: None if pd.isna(v) else round(float(v), 2)
+    rows = []
+
+    def add(part, label, inputs, rule):
+        WORKINGS_RULES[part] = (label, rule)  # rule text is the same for every stock: sent once, not per row
+        pts = float(last[part]) if pd.notna(last[part]) else 0.0
+        rows.append({"part": part, "inputs": inputs, "points": pts,
+                     "weight": round(w[part], 2), "contribution": round(pts * w[part], 2)})
+
+    add("t_trend", "Trend", {"Price": f2(last["Close"]), "50-day average": f2(last["sma50"]),
+                             "200-day average": f2(last["sma200"])},
+        "price above the 50-day AND 50-day above the 200-day +1; both below −1; price above 50-day but 50-day "
+        "below 200-day +0.5; the reverse −0.5. New listings without a 200-day: above the recent average +0.5, below −0.5")
+    add("t_macd", "Momentum (MACD)", {"MACD histogram today": f2(last["macd_hist"]), "Yesterday": f2(prev["macd_hist"])},
+        "above zero and growing +1; above zero but shrinking +0.5; below zero and falling −1; below zero but recovering −0.5")
+    add("t_momentum", "Heat (RSI)", {"RSI today": f2(last["rsi"]), "RSI 3 days ago": f2(ago3["rsi"])},
+        "75+ −0.5 (overheated); 70–75 0; 50–70 and rising +1; 40–50 and rising +0.5; under 40 and rising +0.5; "
+        "under 40 and falling −1; under 50 and falling −0.5")
+    add("t_volume", "Volume", {"On-balance volume vs its 20-day average": "above" if last["obv"] > last["obv_ma20"] else "below",
+                               "Today's volume vs normal": f"{f2(last['rel_vol'])}×",
+                               "Up day?": bool(last["Close"] > prev["Close"])},
+        "OBV above its average, an up day on 1.2× normal volume or more +1; OBV above its average +0.5; "
+        "OBV below its average, a down day on heavy volume −1; OBV below its average −0.5")
+    ret = h["Close"].pct_change(20).iloc[-1]
+    b = None
+    if bench_close is not None and len(bench_close):
+        bb = bench_close.reindex(h.index).ffill()
+        b = bb.pct_change(20).iloc[-1]
+    add("t_relative", "Versus the market", {"Stock, last 20 days": f"{ret * 100:+.1f}%" if pd.notna(ret) else None,
+                                            "Benchmark, last 20 days": f"{b * 100:+.1f}%" if b is not None and pd.notna(b) else None},
+        "beating the benchmark by 3%+ +1, lagging by 3%+ −1, in between a share of a point")
+    return rows

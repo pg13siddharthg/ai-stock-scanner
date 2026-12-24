@@ -91,6 +91,36 @@ footer{margin-top:30px;color:var(--muted);font-size:12.5px;line-height:1.6}
 .tabs{display:flex;gap:6px;margin-bottom:14px}
 .tabs button{font:inherit;font-size:13.5px;border:1px solid var(--line);background:var(--card);color:var(--ink);padding:6px 12px;border-radius:999px;cursor:pointer}
 .tabs button.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.lstat{border-radius:8px;padding:6px 10px;margin:2px 0 10px;font-size:13.5px;background:var(--card);border-left:4px solid var(--line)}
+.lstat.up,.lstat.am,.lstat.dn{color:var(--ink)}
+.lstat.up{border-left-color:var(--green)}.lstat.am{border-left-color:var(--orange)}.lstat.dn{border-left-color:var(--red)}
+.wk h4{margin:18px 0 6px;font-size:12px;text-transform:uppercase;letter-spacing:.05em;color:var(--muted)}
+.wtable{width:100%;border-collapse:collapse;font-size:13.5px}
+.wtable td,.wtable th{padding:6px 4px;border-bottom:1px solid var(--line);vertical-align:top;text-align:left}
+.wtable th{font-size:12px;color:var(--muted);font-weight:600}
+.wtable .n,.etable .n{text-align:right;white-space:nowrap}
+.wtable .tot td{border-bottom:none}
+.rule summary{font-size:12px;color:var(--blue);cursor:pointer}
+.rule{font-size:12.5px;color:var(--muted)}
+.calc{font-size:14px;background:var(--soft);padding:8px 10px;border-radius:8px;margin:0 0 4px}
+.grid{border-collapse:collapse;font-size:12.5px;width:100%}
+.grid td,.grid th{border:1px solid var(--line);padding:5px;text-align:center}
+.grid th{color:var(--muted);font-weight:600}
+.grid td.hit{background:var(--ink);color:var(--bg);font-weight:600}
+.whatif{display:grid;grid-template-columns:1fr 1fr;gap:6px 12px;font-size:13.5px}
+.whatif label{display:flex;gap:6px;align-items:flex-start}
+.whatif .wires{grid-column:1/-1;margin-top:6px}
+.wres{border-left:4px solid var(--line);padding:6px 10px;background:var(--soft);border-radius:6px}
+.wres.chg{border-left-color:var(--blue)}
+.wbtns{display:flex;gap:8px;flex-wrap:wrap;margin:16px 0 8px}
+.btn{font:inherit;font-size:13.5px;border:1px solid var(--line);background:var(--card);color:var(--ink);padding:7px 12px;border-radius:999px;cursor:pointer}
+.ptext{width:100%;min-height:160px;font:12px ui-monospace,monospace}
+@media (max-width:600px){.whatif{grid-template-columns:1fr}}
+.gbar{height:10px;border-radius:99px;background:var(--soft);overflow:hidden;margin:6px 0 8px}
+.gbar i{display:block;height:100%;background:var(--green)}
+.aplan{list-style:none;margin:0 0 8px;padding:0;font-size:14px}
+.aplan li{display:grid;grid-template-columns:26px 1fr;padding:7px 0;border-bottom:1px solid var(--line)}
+.etable tr.me td{font-weight:600}
 .note{background:var(--amber-bg);color:var(--amber);padding:6px 10px;border-radius:8px;font-size:13px;margin-bottom:10px}
 .checks{list-style:none;margin:0 0 16px;padding:0;font-size:13.5px}
 .checks li{display:grid;grid-template-columns:22px 1fr auto;gap:6px;padding:4px 0;border-bottom:1px solid var(--line)}
@@ -192,6 +222,9 @@ svg.qbars{width:100%;height:120px;display:block}
   <h2>⭐ Top picks today</h2>
   <div id="picks"></div>
 
+  <h2>🌳 Core candidates (long holds)</h2>
+  <div id="coresec"></div>
+
   <h2>Signals today</h2>
   <div class="chips" id="chips"></div>
 
@@ -200,6 +233,9 @@ svg.qbars{width:100%;height:120px;display:block}
 
   <h2>🧪 Strategy lab</h2>
   <div id="labsec"></div>
+
+  <h2>🗣️ Your calls vs the scanner</h2>
+  <div id="mycalls"></div>
 
   <h2>🧠 Learning engine</h2>
   <div class="engine" id="engine"></div>
@@ -229,7 +265,7 @@ svg.qbars{width:100%;height:120px;display:block}
     <p><b>RSI (heat), 0 to 100.</b> How hard the stock has been bought or sold over about three weeks. 50–70 is healthy. Above 70 is hot, and pullbacks become more likely. Below 30 is oversold, and bounces become more likely.</p>
     <p><b>Volume.</b> How many shares change hands. A rise on heavy volume means big investors are buying, which makes the move more believable. A rise on thin volume is easier to reverse.</p>
     <p><b>Relative strength.</b> Is it beating the market (QQQ for US, FTSE 250 for UK) over the past month? Leaders tend to keep leading for a while.</p>
-    <p><b>Exit level (ATR stop).</b> Based on how much the stock normally moves in a day. It sits two normal days' moves below the price, so everyday wobbles don't trigger it, but a real reversal does.</p>
+    <p><b>Exit level (ATR stop).</b> Based on how much the stock normally moves in a day. It sits a set number of normal days' moves (ATR) below the price: the number comes from the trade plan test and is shown on each plan. Everyday wobbles shouldn't trigger it, but a real reversal does.</p>
     <p><b>How to combine them.</b> No single indicator decides anything. The chart is most convincing when trend, momentum, volume and relative strength all point the same way and the stock isn't overheated. Then check the fundamentals: a good chart on a good business is the setup to look for. A good chart on a weak business is a short-term trade at best.</p>
   </div>
 
@@ -251,6 +287,7 @@ const ORDER = ["🟢 Buy setup","🟡 Tight-stop trade","🟡 Watch","🟡 Wait 
 const state = {q:"", mkt:"", cat:"", sig:"", sort:"rank_overall"};
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? "").replace(/[&<>"]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const fmtYear = s => s ? new Date(s + "T12:00:00").toLocaleDateString("en-GB",{month:"short",year:"numeric"}) : "";
 const fmtDate = s => s ? new Date(s + "T12:00:00").toLocaleDateString("en-GB",{day:"numeric",month:"short"}) : "";
 const sgn = n => (n > 0 ? "+" : "") + n;
 
@@ -567,7 +604,7 @@ function techRead(r){
   if (ext != null && ext > 0.10) add("🟡", "Stretch", `${(ext*100).toFixed(0)}% above its 20-day average. Buying now means chasing a move that's already happened.`);
   else if (ext != null && ext < -0.05) add("🟡", "Stretch", `${(Math.abs(ext)*100).toFixed(0)}% below its 20-day average: a dip from its recent level.`);
   // stop
-  add("🛑", "Exit level", `${px(r, r.stop)} (${r.stop_pct}%). That's two normal days' moves below today's price. If it falls there, the trade idea has failed.`);
+  add("🛑", "Exit level", `${px(r, r.stop)} (${r.stop_pct}%). That's ${(meta.plan || {}).stop_mult || 2}× its normal daily move (ATR) below today's close. If it falls there, the trade idea has failed.`);
 
   // overall
   const t = r.tech_score;
@@ -590,7 +627,8 @@ function techRead(r){
 
 function signalTab(r){
   const P = r.parts || {};
-  const bt = r.bt_cases ? `${r.bt_win}% up after 5 days, avg ${sgn(r.bt_avg)}% (${r.bt_cases} past ${r.bt_bucket} days; any day: ${r.bt_base}%)` : "not enough history";
+  const E = r.evidence || {};
+  const bt = E.trades ? `this stock only: ${E.trades} past trades with today's plan, ${Math.round(E.win_rate*100)}% won, average ${sgn(E.avg_r.toFixed(2))}R after costs` : "not enough history on this stock";
   const checks = (r.checks || []).map(c => `<li>${mark(c.ok)}<span>${esc(c.label)}</span><span class="d">${esc(c.detail)}</span></li>`).join("");
   return `
     ${tradePlan(r)}
@@ -608,10 +646,260 @@ function signalTab(r){
       <div><h4>Trade levels</h4><div class="kv">
         <span>Suggested stop</span><span>${px(r, r.stop)} (${r.stop_pct}%)</span>
         <span>RSI</span><span>${r.rsi}</span>
-        <span>Next earnings</span><span>${r.next_earnings ? fmtDate(r.next_earnings) : "not known"}</span>
+        <span>Next earnings</span><span>${r.next_earnings ? fmtDate(r.next_earnings) + " <small>(may be an estimate)</small>" : "not known"}</span>
         <span>Past setups</span><span>${bt}</span>
         <span>AI exposure</span><span>${esc(r.ai_exposure)}</span></div></div>
     </div>`;
+}
+
+// ---------- Workings: every number behind a call, and tools to contest it ----------
+const BUYSET = ["🟢 Buy setup", "🟡 Tight-stop trade"];
+const daysTo = d => d ? Math.round((new Date(d + "T12:00:00") - new Date(meta.run_date + "T12:00:00")) / 864e5) : null;
+const f2 = v => v == null ? "—" : (Math.round(v * 100) / 100).toString();
+const sg2 = v => (v > 0 ? "+" : v < 0 ? "−" : "") + f2(Math.abs(v));
+
+function gridSignal(fund, tech, earnDays){
+  if (earnDays != null && earnDays >= 0 && earnDays <= 7) return "⚠️ Earnings risk";
+  const bull = tech >= 2, bear = tech <= -2;
+  if (fund >= 1) return bull ? "🟢 Buy setup" : bear ? "🟡 Wait for dip" : "🟡 Watch";
+  if (fund <= -1) return bear ? "🔴 Exit / avoid" : "🟠 Avoid";
+  return bull ? "🟡 Tight-stop trade" : bear ? "🟠 Avoid" : "⚪ No action";
+}
+
+// the same checklist as the scanner, with options to switch parts off ("what if")
+function evaluate(r, o = {}){
+  const R = meta.rules || {};
+  const tech = o.eqw ? Math.max(-5, Math.min(5, (r.tw || []).reduce((a, p) => a + p.points, 0))) : r.tech_score;
+  const fund = o.fund0 ? 0 : r.fund_score;
+  const ed = o.noearn ? null : daysTo(r.next_earnings);
+  const ext = r.sma20 ? r.close / r.sma20 - 1 : null, E = r.evidence || {};
+  const checks = [
+    {k: "fund", label: "Fundamentals clearly positive (fund score +1.5 or more)", ok: fund >= 1.5, today: sgn(fund)},
+    {k: "strong_chart", label: "Technicals clearly bullish (tech score +3 or more)", ok: R.strong_chart === false ? null : tech >= 3, today: sgn(Math.round(tech * 10) / 10)},
+    {k: "not_overbought", label: "Not overbought (RSI under 75)", ok: o.noob || R.not_overbought === false ? null : r.rsi < 75, today: `RSI ${r.rsi}`},
+    {k: "not_stretched", label: "Not stretched (within 10% of its 20-day average)", ok: o.nostretch || R.not_stretched === false ? null : (ext == null ? null : ext <= 0.10), today: ext == null ? "—" : `${sgn((ext * 100).toFixed(1))}% vs 20-day`},
+    {k: "evidence", label: "This plan hasn't lost money on this stock's past setups", ok: o.noev ? null : (E.trades >= 15 ? E.avg_r >= 0 : null), today: E.trades ? `${E.trades} trades, ${sgn(E.avg_r.toFixed(2))}R` : "too few trades"},
+    {k: "coverage", label: "Enough analyst coverage (3+ of 5 inputs)", ok: r.fund_inputs >= 3, today: `${r.fund_inputs} of 5`},
+    {k: "earnings", label: "No earnings in the next 7 days", ok: ed == null || ed < 0 || ed > 7, today: ed == null ? "none known" : `in ${ed} days`},
+  ];
+  const grid = gridSignal(fund, tech, ed), fails = checks.filter(c => c.ok === false);
+  const signal = grid === "🟢 Buy setup" && fails.length ? "🟡 Watch" : grid;
+  return {tech, fund, grid, signal, checks, fails, composite: Math.round((fund / 3 * 4 + tech / 5 * 6) * 10) / 10};
+}
+
+function provenance(k){
+  const A = (meta.audit || {}).rules || {}, U = (meta.audit || {}).untested || {};
+  if (A[k]) {
+    const a = A[k], v = {"helps": "✅ tested: helped", "hurts": "❌ tested: hurt (switched off)", "no clear effect": "➖ tested: no clear effect"}[a.verdict] || a.verdict;
+    return `${v} <small>(${sgn((a.effect * 100).toFixed(2))}% per 10 days, better in ${a.years_better} of ${a.years} years)</small>`;
+  }
+  if (k === "fund" && U.fundamentals || k === "coverage" && U.coverage || k === "earnings" && U.earnings) return "⚪ untested: common-sense safeguard (no free history to test it)";
+  if (k === "evidence") return "🔎 per-stock evidence from the realistic replay (the check itself isn't audited)";
+  return "⚪ untested";
+}
+
+function flips(r, ev){
+  const out = [], tw = r.tw || [], W = Object.fromEntries(tw.map(p => [p.part, p]));
+  const isBuy = ev.signal === "🟢 Buy setup";
+  if (isBuy) {
+    out.push(`Fundamentals falling below +1.5 (now ${sgn(r.fund_score)}, a ${f2(r.fund_score - 1.5 + 0.1)}-point drop: e.g. one net downgrade is −0.5, an estimate cut −0.5) → drops to Watch.`);
+    if (ev.tech >= 3) out.push(`Chart score falling below +3 (now ${sgn(ev.tech)}). Biggest single prop: ${(meta.tw_rules[tw.slice().sort((a, b) => b.contribution - a.contribution)[0]?.part] || [""])[0]}, worth ${sg2(Math.max(...tw.map(p => p.contribution)))} today.`);
+    out.push(`RSI reaching 75 (now ${r.rsi}) → fails "not overbought".`);
+    if (r.sma20) out.push(`A close above ${px(r, r.sma20 * 1.10)} (10% over the 20-day average) → fails "not stretched".`);
+    out.push(`A close below the stop at ${px(r, r.stop)} → the trade idea has failed.`);
+    out.push(`Results inside 7 days${r.next_earnings ? ` (next: ${fmtDate(r.next_earnings)}, may be an estimate)` : ""} → Earnings risk.`);
+  } else {
+    if (ev.fund < 1) out.push(`Fundamentals need to reach +1 for the buy side of the grid (now ${sgn(ev.fund)}, needs ${sg2(1 - ev.fund)}), and +1.5 to pass the checklist.`);
+    if (ev.tech < 2) out.push(`Chart score needs +2 for a buy signal and +3 to pass the checklist (now ${sgn(ev.tech)}, needs ${sg2(3 - ev.tech)}).`);
+    const room = tw.map(p => ({p, room: (1 - p.points) * p.weight})).filter(x => x.room > 0.05).sort((a, b) => b.room - a.room).slice(0, 2);
+    const how = {t_trend: r.sma50 && r.close < r.sma50 ? `a close above the 50-day average (${px(r, r.sma50)})` : "the 50-day average rising above the 200-day",
+      t_macd: "momentum turning up and building", t_momentum: "RSI rising into the 50–70 zone", t_volume: "an up day on heavy volume",
+      t_relative: "beating the benchmark by 3%+ over 20 days"};
+    room.forEach(x => out.push(`${(meta.tw_rules[x.p.part] || [x.p.part])[0]} could add up to ${sg2(x.room)} with ${how[x.p.part]}.`));
+    ev.fails.forEach(c => out.push(`Fails today: ${c.label} (${c.today}).`));
+    if (r.buy_below) out.push(`A pullback to ${px(r, r.buy_below)} or lower would fix the stretch.`);
+  }
+  if (isBuy && !r.top_pick) out.push(`It passes, but isn't a top pick because of the daily limits: ${esc(r.gate_note || `up to ${meta.max_picks} picks today, best composite first`)}.`);
+  return out;
+}
+
+function workingsTab(r){
+  const tw = r.tw || [], fw = r.fw || [], ev = evaluate(r), TR = meta.tw_rules || {}, FR = meta.fw_rules || {};
+  const tsum = tw.reduce((a, p) => a + p.contribution, 0), fsum = fw.reduce((a, p) => a + p.points, 0);
+  const techRows = tw.map(p => `<tr><td><b>${esc((TR[p.part] || [p.part])[0])}</b><div class="ft">${Object.entries(p.inputs).map(([k, v]) => `${esc(k)}: <b>${esc(v === true ? "yes" : v === false ? "no" : v ?? "—")}</b>`).join(" · ")}</div>
+    <details class="rule"><summary>rule</summary>${esc((TR[p.part] || ["", ""])[1])}</details></td>
+    <td class="n">${sg2(p.points)}</td><td class="n">× ${f2(p.weight)}</td><td class="n"><b>${sg2(p.contribution)}</b></td></tr>`).join("");
+  const fundRows = fw.map(p => `<tr><td><b>${esc(p.input)}</b><div class="ft">${esc(p.value)}</div>
+    <details class="rule"><summary>rule</summary>${esc(FR[p.input] || "")}</details></td><td class="n"><b>${sg2(p.points)}</b></td><td class="n ft">of ±${p.max}</td></tr>`).join("");
+  const ed = daysTo(r.next_earnings);
+  const cell = (lab, f, t) => `<td class="${ev.grid === lab ? "hit" : ""}">${esc(lab)}</td>`;
+  const E = r.evidence || {}, PT = (meta.plan_test || {}).chosen_test || {}, CS = (meta.plan_test || {}).cost_sensitivity || {}, H = meta.health || {};
+  const checkRows = ev.checks.map(c => `<tr><td>${mark(c.ok)} ${esc(c.label)}<div class="ft">${provenance(c.k)}</div></td><td class="n">${esc(c.today)}</td></tr>`).join("");
+  const caps = ["market_mood", "health_pause", "category_cap"].map(k => `<li>${esc(((meta.audit || {}).rules || {})[k]?.label || k)}: ${provenance(k)}</li>`).join("");
+  const T = r.ticker;
+  return `<div class="wk">
+    <p class="ft">Everything below is the scanner's actual arithmetic for ${esc(T)} on ${fmtDate(r.last_bar)}. Open a "rule" to see the exact thresholds.</p>
+
+    <h4>1 · Chart score: ${sgn(r.tech_score)} of ±5</h4>
+    <table class="wtable"><tr><th>Part (raw inputs)</th><th class="n">Points</th><th class="n">Weight</th><th class="n">=</th></tr>${techRows}
+      <tr class="tot"><td>Total${Math.abs(tsum) > 5 ? " (capped at ±5)" : ""}</td><td></td><td></td><td class="n"><b>${sg2(Math.max(-5, Math.min(5, tsum)))}</b></td></tr></table>
+    <div class="ft">Points run −1 to +1 per part. Weights are learned by the engine from 10 years of data (equal would be 1.00 each; they always add up to 5).</div>
+
+    <h4>2 · Fundamental score: ${sgn(r.fund_score)} of ±3</h4>
+    <table class="wtable"><tr><th>Input (today's value)</th><th class="n">Points</th><th class="n"></th></tr>${fundRows}
+      <tr class="tot"><td>Total${Math.abs(fsum) > 3 ? " (capped at ±3)" : ""} · ${r.fund_inputs} of 5 inputs found</td><td class="n"><b>${sg2(Math.max(-3, Math.min(3, fsum)))}</b></td><td></td></tr></table>
+    <div class="ft">Analyst data from Yahoo, refreshed ${r.fund_fetched ? fmtDate(String(r.fund_fetched).slice(0, 10)) : "weekly"}. Missing inputs score 0, which is why coverage matters.</div>
+
+    <h4>3 · Composite: ${sgn(r.composite)} of ±10</h4>
+    <p class="calc">fund ${sgn(r.fund_score)} ÷ 3 × 4 = ${sg2(r.fund_score / 3 * 4)} &nbsp;+&nbsp; chart ${sgn(r.tech_score)} ÷ 5 × 6 = ${sg2(r.tech_score / 5 * 6)} &nbsp;=&nbsp; <b>${sgn(r.composite)}</b></p>
+    <div class="ft">The composite only ranks stocks. The signal comes from the grid below.</div>
+
+    <h4>4 · Signal grid</h4>
+    <table class="grid"><tr><th></th><th>Chart ≥ +2</th><th>in between</th><th>Chart ≤ −2</th></tr>
+      <tr><th>Fund ≥ +1</th>${cell("🟢 Buy setup")}${cell("🟡 Watch")}${cell("🟡 Wait for dip")}</tr>
+      <tr><th>in between</th>${cell("🟡 Tight-stop trade")}${cell("⚪ No action")}<td class="${ev.grid === "🟠 Avoid" && ev.fund > -1 ? "hit" : ""}">🟠 Avoid</td></tr>
+      <tr><th>Fund ≤ −1</th><td class="${ev.grid === "🟠 Avoid" && ev.fund <= -1 ? "hit" : ""}">🟠 Avoid</td><td class="${ev.grid === "🟠 Avoid" && ev.fund <= -1 ? "hit" : ""}">🟠 Avoid</td>${cell("🔴 Exit / avoid")}</tr></table>
+    <div class="ft">${ev.grid === "⚠️ Earnings risk" ? `<b>Overridden: results in ${ed} days → Earnings risk.</b> ` : ""}Results within 7 days override the grid. Grid says <b>${esc(ev.grid)}</b>${ev.grid !== r.signal ? `; the checklist turned it into <b>${esc(r.signal)}</b>` : ""}.</div>
+
+    <h4>5 · Top-pick checklist and where each rule comes from</h4>
+    <table class="wtable"><tr><th>Check (provenance)</th><th class="n">Today</th></tr>${checkRows}</table>
+    <div class="ft">Then the daily limits: up to ${meta.max_picks} top picks today, best composite first.</div><ul class="ulist ft">${caps}</ul>
+
+    <h4>6 · Evidence, kept separate</h4>
+    <div class="kv">
+      <span>This stock</span><span>${E.trades ? `${E.trades} past setups with today's plan since ${fmtYear(E.since)}: ${Math.round(E.fill_rate * 100)}% filled, ${Math.round(E.win_rate * 100)}% won, average ${sgn(E.avg_r.toFixed(2))}R, ${sgn((E.vs_list * 100).toFixed(2))}% per trade vs the list` : "too few past setups"}</span>
+      <span>All stocks pooled</span><span>${PT.trades ? `${PT.trades.toLocaleString()} unseen trades: ${Math.round(PT.win_rate * 100)}% won, average ${sgn(PT.avg_r.toFixed(2))}R, ${sgn((PT.vs_list * 100).toFixed(2))}% per trade vs the list` : "not tested yet"}</span>
+      <span>Cost sensitivity</span><span>${CS.estimate != null ? `vs the list per trade: no costs ${pct(CS.none, 2)} · estimated ${pct(CS.estimate, 2)} · double ${pct(CS.double, 2)}` : "—"}</span>
+      <span>Signal health</span><span>${esc(H.line || "—")}</span>
+    </div>
+    <div class="ft">Per-stock numbers are small samples; pooled numbers are larger but average across very different stocks. Both are history, not a promise.</div>
+
+    <h4>7 · What would change the call</h4>
+    <ul class="ulist">${flips(r, ev).map(t => `<li>${t}</li>`).join("")}</ul>
+
+    <h4>8 · What if…</h4>
+    <div class="whatif" data-t="${esc(T)}">
+      <label><input type="checkbox" data-o="noob"> Ignore the overbought rule</label>
+      <label><input type="checkbox" data-o="nostretch"> Ignore the stretch rule</label>
+      <label><input type="checkbox" data-o="noev"> Ignore this stock's past-setup evidence</label>
+      <label><input type="checkbox" data-o="noearn"> Ignore the earnings date</label>
+      <label><input type="checkbox" data-o="eqw"> Equal chart weights (no learning)</label>
+      <label><input type="checkbox" data-o="fund0"> Fundamentals count as neutral (0)</label>
+      <div class="wires"></div>
+    </div>
+
+    <div class="wbtns"><button class="btn dis" data-t="${esc(T)}">🙋 I disagree</button><button class="btn ask" data-t="${esc(T)}">💬 Ask Claude about this</button></div>
+    <div class="disform" hidden></div><div class="askmsg ft"></div>
+  </div>`;
+}
+
+function whatIfResult(r, o){
+  const ev = evaluate(r, o), base = evaluate(r);
+  const any = Object.values(o).some(Boolean);
+  if (!any) return `<div class="ft">Tick a box to see how the call would change. Nothing is saved.</div>`;
+  const changed = ev.signal !== base.signal;
+  return `<div class="wres ${changed ? "chg" : ""}"><b>${changed ? "Would change to" : "Still"}: ${esc(ev.signal)}</b>
+    <div class="ft">Chart ${sgn(Math.round(ev.tech * 10) / 10)} · fund ${sgn(ev.fund)} · composite ${sgn(ev.composite)}${ev.fails.length ? ` · still fails: ${ev.fails.map(c => esc(c.label.split(" (")[0])).join("; ")}` : ev.signal === "🟢 Buy setup" ? " · passes every check (a top pick also needs room under today's limits)" : ""}</div></div>`;
+}
+
+// ---- "Ask Claude": the full workings as a prompt, copied and opened in Claude ----
+function claudePrompt(r){
+  const ev = evaluate(r), E = r.evidence || {}, P = meta.plan || {};
+  const L = [`I use a free swing-trading scanner. I want to challenge one of its calls. Please explain the reasoning in plain English, point out the weakest parts of the case, and tell me what I should check before acting. I'm a beginner on technical indicators.`, ``,
+    `Stock: ${r.ticker} (${r.company}, ${r.market}, ${r.category}). Close ${r.close} on ${r.last_bar}.`,
+    `Scanner's call: ${r.signal}${r.top_pick ? " (top pick)" : ""}. Grid said ${ev.grid}.${r.gate_note ? " Note: " + r.gate_note + "." : ""}`,
+    `Composite ${r.composite} = fund ${r.fund_score}/3×4 + chart ${r.tech_score}/5×6.`, ``, `Chart parts (points × learned weight):`];
+  (r.tw || []).forEach(p => L.push(`- ${(meta.tw_rules[p.part] || [p.part])[0]}: ${p.points} × ${p.weight} = ${p.contribution} | ${Object.entries(p.inputs).map(([k, v]) => `${k} ${v}`).join(", ")}`));
+  L.push(`RSI ${r.rsi}, 20/50/200-day averages ${r.sma20}/${r.sma50 ?? "n/a"}/${r.sma200 ?? "n/a"}, ATR ${r.atr}.`, ``, `Fundamental inputs:`);
+  (r.fw || []).forEach(p => L.push(`- ${p.input}: ${p.value} → ${p.points}`));
+  L.push(``, `Checklist:`);
+  ev.checks.forEach(c => L.push(`- ${c.ok === true ? "PASS" : c.ok === false ? "FAIL" : "n/a"}: ${c.label} (${c.today})`));
+  L.push(``, `Trade plan: stop ${r.stop} (${P.stop_mult}× ATR), ${P.target_r ? `target ${P.target_r}R` : "no fixed target"}, sell after ${P.time_limit} days${P.trailing ? ", trailing stop" : ""}. Buy at the next open only up to close + ${meta.ceiling_atr || 0.25}× ATR.`,
+    `This stock, same plan in history: ${E.trades ? `${E.trades} trades, ${Math.round(E.win_rate * 100)}% won, avg ${E.avg_r}R after costs` : "too few trades"}.`,
+    `All stocks pooled: ${(meta.plan_test || {}).chosen_test ? `avg ${(meta.plan_test.chosen_test.avg_r)}R, ${Math.round(meta.plan_test.chosen_test.win_rate * 100)}% won` : "n/a"}. Market mood: ${(meta.mood || {}).line || ""}. Signal health: ${(meta.health || {}).line || ""}.`,
+    `Next earnings: ${r.next_earnings || "unknown"} (may be estimated).`, ``,
+    `Rule audit over 10 years found most checklist rules had no clear effect, so treat them as safeguards rather than proven edges.`, `Please don't just agree with the scanner: argue both sides.`);
+  return L.join("\n");
+}
+
+async function askClaude(r, msgEl){
+  const text = claudePrompt(r);
+  let copied = false;
+  try { await navigator.clipboard.writeText(text); copied = true; } catch (e) {}
+  const url = "https://claude.ai/new?q=" + encodeURIComponent(text);
+  window.open(url.length < 7500 ? url : "https://claude.ai/new", "_blank", "noopener");
+  msgEl.innerHTML = copied ? "Copied the full workings. If Claude opens without the question filled in, paste it into the message box."
+    : `Couldn't copy automatically. <a href="#" class="showp">Show the text to copy</a>`;
+  const sp = msgEl.querySelector(".showp");
+  if (sp) sp.onclick = e => { e.preventDefault(); msgEl.innerHTML = `<textarea class="ptext" readonly>${esc(text)}</textarea>`; msgEl.querySelector("textarea").select(); };
+}
+
+// ---- "I disagree": your calls, kept on this device, scored against what happened ----
+const MY_KEY = "aiscan-mycalls";
+const loadCalls = () => { try { return JSON.parse(localStorage.getItem(MY_KEY)) || []; } catch (e) { return []; } };
+const saveCalls = c => { try { localStorage.setItem(MY_KEY, JSON.stringify(c)); } catch (e) {} };
+const MYCALL = {buy: "It's a buy", wait: "Wait: not yet", avoid: "Avoid / sell"};
+
+function disForm(r, box){
+  box.hidden = !box.hidden;
+  if (box.hidden) return;
+  box.innerHTML = `<div class="ecard"><div class="srow">
+      <label>My call<select class="mc">${Object.entries(MYCALL).map(([k, v]) => `<option value="${k}">${v}</option>`).join("")}</select></label>
+      <label style="flex:2">Why (optional)<input class="mr" type="text" maxlength="200" placeholder="e.g. guidance looked weak, chart is toppy"></label></div>
+    <button class="btn save">Save my call</button>
+    <div class="ft">Saved on this device only. Each call is scored against the price after 10 trading days in "Your calls vs the scanner".</div></div>`;
+  box.querySelector(".save").onclick = () => {
+    const c = loadCalls();
+    c.push({date: meta.run_date, ticker: r.ticker, market: r.market, currency: r.currency, scanner: r.signal, top: !!r.top_pick,
+      mine: box.querySelector(".mc").value, why: box.querySelector(".mr").value.trim(), price: r.close});
+    saveCalls(c); box.innerHTML = `<div class="ft">✅ Saved. Track it under "Your calls vs the scanner".</div>`; myCalls();
+  };
+}
+
+function myCalls(){
+  const el = $("mycalls"); if (!el) return;
+  const c = loadCalls();
+  if (!c.length) { el.innerHTML = `<div class="nopick">No calls yet. Open any stock → Workings → "I disagree" to log your own view. After 10 trading days, it's scored here against the scanner's.</div>`; return; }
+  const by = Object.fromEntries(rows.map(r => [r.ticker, r]));
+  let you = 0, scan = 0, done = 0;
+  const lines = c.slice().reverse().map(x => {
+    const r = by[x.ticker], now = r ? (LIVE && LIVE.prices[x.ticker] ? LIVE.prices[x.ticker].p : r.close) : null;
+    const ret = now != null ? now / x.price - 1 : null, age = daysTo(x.date) == null ? 0 : -daysTo(x.date);
+    let verdict = "";
+    if (ret != null && age >= 14) {   // about 10 trading days
+      done++;
+      const youRight = x.mine === "buy" ? ret > 0 : ret <= 0;
+      const scanBull = BUYSET.includes(x.scanner) || x.top, scanRight = scanBull ? ret > 0 : ret <= 0;
+      you += youRight; scan += scanRight;
+      verdict = youRight === scanRight ? (youRight ? "both right" : "both wrong") : youRight ? "✅ you" : "🤖 scanner";
+    }
+    return `<tr><td>${fmtDate(x.date)}</td><td><b>${esc(x.ticker)}</b></td><td>${esc(x.scanner)}</td><td>${esc(MYCALL[x.mine])}${x.why ? `<div class="ft">${esc(x.why)}</div>` : ""}</td>
+      <td class="n ${ret > 0 ? "up" : ret < 0 ? "dn" : ""}">${ret == null ? "—" : sgn((ret * 100).toFixed(1)) + "%"}</td><td>${verdict || `<span class="ft">${age < 14 ? "too early" : ""}</span>`}</td></tr>`;
+  }).join("");
+  el.innerHTML = `<div class="ecard">
+    ${done ? `<p class="etext"><b>Scored calls: ${done}. You were right ${you} times, the scanner ${scan}.</b> ${done < 10 ? "Too few to conclude anything yet." : ""}</p>` : `<p class="etext">Calls are scored after about 10 trading days.</p>`}
+    <table class="etable"><tr><th>Date</th><th>Stock</th><th>Scanner</th><th>You</th><th class="n">Since</th><th>Who was right</th></tr>${lines}</table>
+    <div class="wbtns"><button class="btn" id="mcexp">Export CSV</button><button class="btn" id="mcclr">Clear all</button></div>
+    <div class="ft">Kept on this device only. "Since" uses today's close or the latest live price. A buy call is right if the price rose; wait/avoid is right if it didn't.</div></div>`;
+  $("mcexp").onclick = () => {
+    const head = "date,ticker,scanner,top_pick,my_call,reason,price_then\n";
+    const csv = head + c.map(x => [x.date, x.ticker, x.scanner, x.top, x.mine, `"${(x.why || "").replace(/"/g, '""')}"`, x.price].join(",")).join("\n");
+    const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([csv], {type: "text/csv"})); a.download = "my-calls.csv"; a.click();
+  };
+  $("mcclr").onclick = () => { if (confirm("Delete all your saved calls on this device?")) { saveCalls([]); myCalls(); } };
+}
+
+// ---- paper trades: the live test of the whole recommendation ----
+function paperCard(){
+  const P = meta.paper || {};
+  if (!P.signals) return `<div class="ecard"><h4>Paper trades (live test)</h4><p class="etext">Starts with the next top pick. Each one is followed with exactly the plan on its card: bought at the next open if it's at or below the buy-up-to price, sold at the stop, target or time limit, costs included.</p></div>`;
+  const op = (P.open || []).map(t => `<tr><td><b>${esc(t.ticker)}</b></td><td>${fmtDate(t.signal_date)}</td><td>${t.status === "pending" ? "waiting for next open" : `open, day ${t.days}`}</td><td class="n">${t.r === "" ? "—" : sgn(Number(t.r).toFixed(2)) + "R"}</td></tr>`).join("");
+  const rc = (P.recent || []).map(t => `<tr><td><b>${esc(t.ticker)}</b></td><td>${fmtDate(t.signal_date)}</td><td>${t.status === "missed" ? "missed: " + esc(t.exit_reason) : esc(t.exit_reason)}</td><td class="n">${t.r === "" ? "—" : sgn(Number(t.r).toFixed(2)) + "R"}</td></tr>`).join("");
+  return `<div class="ecard"><h4>Paper trades (live test)</h4>
+    <p class="etext">Since ${fmtDate(P.since)}: ${P.signals} top picks followed. ${P.fill_rate != null ? `${Math.round(P.fill_rate * 100)}% got filled (${P.missed} missed). ` : ""}${P.closed ? `<b>${P.closed} finished: ${Math.round(P.win_rate * 100)}% won, average ${sgn(P.avg_r.toFixed(2))}R, total ${sgn(P.total_r)}R after costs.</b>` : "None finished yet."}</p>
+    ${op ? `<table class="etable"><tr><th>Open</th><th>Signal</th><th>Status</th><th class="n">So far</th></tr>${op}</table>` : ""}
+    ${rc ? `<table class="etable"><tr><th>Recent</th><th>Signal</th><th>Result</th><th class="n">R</th></tr>${rc}</table>` : ""}
+    <div class="ft">The honest scorecard: it uses only picks made after this went live, so nothing here was fitted to the past. It needs 30+ finished trades before it means much.</div></div>`;
 }
 
 function item(r){
@@ -627,8 +915,9 @@ function item(r){
       <div class="sig">${pill(r.signal)}<span class="ft">Fund ${sgn(r.fund_score)} · Tech ${sgn(r.tech_score)} · #${r.rank_category} in category</span></div>
     </div>
     <div class="detail">
-      <div class="tabs"><button class="on" data-tab="sig">Signal &amp; rationale</button><button data-tab="fun">Fundamentals</button><button data-tab="tv">Live chart</button></div>
+      <div class="tabs"><button class="on" data-tab="sig">Signal &amp; rationale</button><button data-tab="wk">Workings</button><button data-tab="fun">Fundamentals</button><button data-tab="tv">Live chart</button></div>
       <div class="tab" data-pane="sig">${signalTab(r)}</div>
+      <div class="tab" data-pane="wk" hidden></div>
       <div class="tab" data-pane="fun" hidden>${fundamentals(r)}</div>
       <div class="tab" data-pane="tv" hidden><div class="tvbox" id="tv-${esc(r.ticker).replace(/[^A-Za-z0-9]/g, "_")}" data-sym="${esc(tvSymbol(r))}"></div>
         <div class="ft">Chart by <a href="https://www.tradingview.com/symbols/${esc(tvSymbol(r).replace(":", "-"))}/" target="_blank" rel="noopener">TradingView</a>. US prices are live; London prices may be delayed. Pinch to zoom, drag to scroll.</div></div>
@@ -685,7 +974,7 @@ function researchCards(){
   const untested = Object.values(A.untested || {}).map(t => `<li>${esc(t)}</li>`).join("");
   const plan = T.plan ? `Stop ${T.plan.stop_mult}× ATR${T.plan.trailing ? " (trailing)" : ""}, ${T.plan.target_r ? `target ${T.plan.target_r}× the risk` : "no fixed target"}, sell after ${T.plan.time_limit} days` : "";
   const st = (s, name) => s && s.trades ? `<tr><td>${name}</td><td>${s.trades.toLocaleString()}</td><td>${Math.round(s.win_rate*100)}%</td><td>${pc(s.avg_win)}</td><td>${pc(s.avg_loss)}</td><td>${pc(s.vs_list)}</td></tr>` : "";
-  return `
+  return `${paperCard()}
     <div class="ecard"><h4>Signal health</h4>
       <p class="etext"><b>${esc(H.line || "Not enough data yet.")}</b></p>
       ${H.edge != null ? `<p class="etext">Last 3 months: the top 5 charts each day did ${pc(H.edge)} per 10 days vs the average stock (past year: ${pc(H.edge_year)}). Results known up to ${fmtDate(H.through)}.</p>` : ""}
@@ -697,7 +986,7 @@ function researchCards(){
       <details><summary>Rules that can't be tested yet</summary><ul class="ulist">${untested}</ul>
       <div class="ft">These stay on as common-sense safeguards until they can be tested.</div></details></div>` : ""}
     ${T.plan ? `<div class="ecard"><h4>Trade plan test</h4>
-      <p class="etext">${T.entries ? T.entries.toLocaleString() : ""} past entries replayed as complete trades (buy at the close; sell at the stop, the target or the time limit). ${T.grid_size} combinations compared on older years, then checked on trades from ${new Date(T.test_from + "T12:00:00").toLocaleDateString("en-GB", {day: "numeric", month: "short", year: "numeric"})} onwards that it never saw.</p>
+      <p class="etext">${T.entries ? T.entries.toLocaleString() : ""} past signals replayed as complete trades: buy at the next day's open (skipped if it opens above the buy-up-to price), sell at the stop, the target or the time limit, costs taken off. ${T.grid_size} combinations compared on older years, then checked on trades from ${new Date(T.test_from + "T12:00:00").toLocaleDateString("en-GB", {day: "numeric", month: "short", year: "numeric"})} onwards that it never saw.</p>
       <p class="etext"><b>In use: ${esc(plan)}.</b> ${T.adopted_new ? "Adopted because it beat the previous plan on the unseen trades." : "Kept: no other combination beat it on the unseen trades."}</p>
       <table class="etable"><tr><th>Unseen trades</th><th>Trades</th><th>Won</th><th>Avg win</th><th>Avg loss</th><th>vs list</th></tr>
         ${st(T.candidate_test, "Best on older years")}${st(T.current_test, "Previous plan")}</table>
@@ -755,15 +1044,28 @@ const SETTINGS_KEY = "aiscan-settings";
 function loadSettings(){ try { return JSON.parse(localStorage.getItem(SETTINGS_KEY)) || {}; } catch (e) { return {}; } }
 function saveSettings(s){ try { localStorage.setItem(SETTINGS_KEY, JSON.stringify(s)); } catch (e) {} }
 let SET = loadSettings();
-let LIVE = null;
+let LIVE = null, LIVE_T = "";
 
 const toGBP = (r, v) => r.currency === "GBp" ? v / 100 : v / (meta.fx_gbpusd || 1.27);
 const gbp = v => "£" + Math.round(v).toLocaleString();
 
+// where the price is now versus the plan: uses the hourly live price when there is one
+function liveStatus(r){
+  const entryMax = r.close + (meta.ceiling_atr || 0.25) * r.atr;
+  const ceiling = r.buy_below ? Math.min(entryMax, r.buy_below) : entryMax;
+  const lp = LIVE && LIVE.prices[r.ticker] ? LIVE.prices[r.ticker].p : null, p = lp ?? r.close;
+  let cls, txt;
+  if (p <= r.stop) { cls = "dn"; txt = `🔴 Below the stop (${px(r, r.stop)}): the idea has failed, don't buy`; }
+  else if (p > ceiling) { cls = "am"; txt = `🟠 Above the buy-up-to price by ${px(r, p - ceiling)} (${((p / ceiling - 1) * 100).toFixed(1)}%): wait, don't chase`; }
+  else { cls = "up"; txt = `🟢 In the entry zone (${px(r, ceiling)} or lower)`; }
+  const when = lp != null ? `live price ${px(r, lp)} at ${LIVE_T}` : `last close ${px(r, r.close)} on ${fmtDate(r.last_bar)}; no live price yet`;
+  return `<div class="lstat ${cls}"><b>${txt}</b><div class="ft">Plan levels from the close on ${fmtDate(r.last_bar)} · ${when}</div></div>`;
+}
+
 function tradePlan(r){
   const buyish = ["🟢 Buy setup", "🟡 Tight-stop trade", "🟡 Watch"].includes(r.signal) || r.top_pick;
   if (!buyish || !r.atr) return "";
-  const entryMax = r.close + 0.25 * r.atr, risk = r.close - r.stop;
+  const entryMax = r.close + (meta.ceiling_atr || 0.25) * r.atr, risk = r.close - r.stop, E = r.evidence || {};
   const P = meta.plan || {stop_mult: 2, target_r: 2, time_limit: 15}, PT = (meta.plan_test || {}).chosen_test || {};
   const t1 = r.close + P.target_r * risk;
   let size;
@@ -772,22 +1074,24 @@ function tradePlan(r){
     let shares = Math.floor(riskBudget / perShare), capped = false;
     if (shares * price > SET.acct * 0.25) { shares = Math.floor(SET.acct * 0.25 / price); capped = true; }
     size = shares > 0
-      ? `<b>${shares} share${shares === 1 ? "" : "s"}</b> ≈ ${gbp(shares * price)}, risking ${gbp(shares * perShare)} if the stop is hit${capped ? " (capped at 25% of your account)" : ""}. Fractional shares work too: the £ amounts are what matter.`
+      ? `<b>${shares} share${shares === 1 ? "" : "s"}</b> ≈ ${gbp(shares * price)}. Planned loss at the stop: ${gbp(shares * perShare)}${capped ? " (size capped at 25% of your account)" : ""}. A gap down overnight can make the real loss bigger. Fractional shares work too: the £ amounts are what matter.`
       : `Even one share risks more than ${gbp(riskBudget)}: use fractional shares, about ${gbp(riskBudget / perShare * price)} worth.`;
   } else size = `Set your account size in <a href="#settings">Trade plan settings</a> to see how much to buy.`;
   return `<div class="plan">
     <div class="qh">Trade plan${r.signal === "🟡 Watch" ? " (if it turns into a buy)" : ""}</div>
+    ${liveStatus(r)}
     ${r.buy_below ? `<div class="note">📍 Strong, but stretched. It passes every check below ${px(r, r.buy_below)}: consider a price alert there.</div>` : ""}
     <div class="pgrid">
       <span>Buy up to</span><b>${px(r, r.buy_below ? Math.min(entryMax, r.buy_below) : entryMax)}</b>
       <span>Stop</span><b>${px(r, r.stop)} <small>(${r.stop_pct}%)</small></b>
-      ${P.target_r ? `<span>Target</span><b>${px(r, t1)} <small>(+${((t1 / r.close - 1) * 100).toFixed(1)}%)</small></b>` : `<span>Target</span><b>None <small>(let it run; the stop follows the price up)</small></b>`}
+      ${P.target_r ? `<span>Target</span><b>${px(r, t1)} <small>(+${((t1 / r.close - 1) * 100).toFixed(1)}%)</small></b>` : `<span>Target</span><b>None <small>(let it run${P.trailing ? "; the stop follows the price up" : " until the stop or the time limit"})</small></b>`}
       ${P.trailing ? `<span>Stop type</span><b>Trailing <small>(rises with the highest close, never falls)</small></b>` : ""}
       <span>Time limit</span><b>${P.time_limit} trading days <small>(sell at the close if neither is hit)</small></b>
     </div>
     <div class="etext">${size}</div>
-    ${PT.trades ? `<div class="etext">Tested on ${PT.trades.toLocaleString()} past trades it never trained on: won ${Math.round(PT.win_rate*100)}% of the time, average win ${sgn((PT.avg_win*100).toFixed(1))}%, average loss ${(PT.avg_loss*100).toFixed(1)}%, ${sgn((PT.vs_list*100).toFixed(2))}% per trade vs holding the whole list.</div>` : ""}
-    <div class="ft">Stop ${P.stop_mult}× ATR${P.trailing ? " (trailing)" : ""}, ${P.target_r ? `target ${P.target_r}× what you risk` : "no fixed target"}, sell after ${P.time_limit} days: the combination that did best in the trade plan test. Don't chase above the buy-up-to price.</div>
+    <div class="etext"><b>This stock:</b> ${E.trades ? `${E.trades} past setups traded with this exact plan since ${fmtYear(E.since)} → won ${Math.round(E.win_rate*100)}%, average ${sgn(E.avg_r.toFixed(2))}R after costs${E.trades < 30 ? " (small sample: treat with caution)" : ""}.` : "not enough past setups to judge."}</div>
+    ${PT.trades ? `<div class="etext"><b>All stocks pooled:</b> ${PT.trades.toLocaleString()} unseen past trades → won ${Math.round(PT.win_rate*100)}%, ${PT.avg_r != null ? `average ${sgn(PT.avg_r.toFixed(2))}R, ` : ""}${sgn((PT.vs_list*100).toFixed(2))}% per trade vs holding the whole list${PT.fill_rate != null ? `; ${Math.round(PT.fill_rate*100)}% of signals got filled at the next open` : ""}.</div>` : ""}
+    <div class="ft">Stop ${P.stop_mult}× ATR${P.trailing ? " (trailing)" : ""}, ${P.target_r ? `target ${P.target_r}× what you risk` : "no fixed target"}, sell after ${P.time_limit} days: the combination that did best in the trade plan test. Tests buy at the next day's open, skip the trade if it opens above the buy-up-to price, and take off costs (${pct((meta.costs || {}).US, 1)} US, ${pct((meta.costs || {}).UK, 1)} UK per round trip). 1R = the planned loss at the stop.</div>
   </div>`;
 }
 
@@ -846,6 +1150,190 @@ async function tryUnlock(pass, remember){
     renderPortfolio(pf); return true;
   } catch (e) { lockedView("That passphrase didn't work."); return false; }
 }
+// ---------- portfolio optimiser: a goal, fixed risk limits, and a daily action plan ----------
+// Runs only in your browser after you unlock: your goal and amounts never leave this device.
+const GOAL_KEY = "aiscan-goal";
+const loadGoal = () => { try { return JSON.parse(localStorage.getItem(GOAL_KEY)) || null; } catch (e) { return null; } };
+const saveGoal = g => { try { localStorage.setItem(GOAL_KEY, JSON.stringify(g)); } catch (e) {} };
+const LIMITS = {heat: 0.06, stock: 0.25, cat: 0.40, minTrade: 50, floor: {"risk-on": 0.05, neutral: 0.15, "risk-off": 0.40},
+  acctGiveback: 0.20, acctDrawdown: 0.10};
+
+function goalNumbers(pf, G){
+  const deposits = (G.deposits || []).filter(d => d.date > G.start_date).reduce((a, d) => a + d.amount, 0);
+  const gain = pf.total - G.start - deposits, target = (G.start + deposits) * G.target_pct / 100;   // goal is on all money put in
+  // account pain: from the private daily history, how much of the best gain has been given back?
+  const hist = (pf.history || []).filter(d => d.date >= G.start_date).map(d => ({date: d.date,
+    gain: d.total - G.start - (G.deposits || []).filter(x => x.date > G.start_date && x.date <= d.date).reduce((a, x) => a + x.amount, 0),
+    total: d.total}));
+  const peakGain = Math.max(0, ...hist.map(h => h.gain), gain), peakTotal = Math.max(pf.total, ...hist.map(h => h.total));
+  const giveback = peakGain > (G.start + deposits) * 0.03 ? (peakGain - gain) / peakGain : 0;   // only once the gain is meaningful (3%+)
+  const drawdown = 1 - pf.total / peakTotal;
+  const pause = giveback >= LIMITS.acctGiveback || drawdown >= LIMITS.acctDrawdown;
+  return {deposits, gain, target, progress: target > 0 ? gain / target : 0, hist, peakGain, giveback, drawdown, pause};
+}
+
+// Rough simulation: each trade risks a fixed % of the account and earns an R drawn from the
+// realistic test's spread of results. How long until the goal, and how deep the dips along the way?
+function simulateGoal(start, target, riskPct, perMonth, paths = 1500){
+  const Q = (meta.plan_test || {}).r_quantiles || [];
+  if (Q.length < 10) return null;
+  const draw = () => { const i = Math.random() * (Q.length - 1), j = Math.floor(i); return Q[j] + (Q[j + 1] - Q[j]) * (i - j); };
+  const months = [], dds = []; let reached = 0;
+  for (let p = 0; p < paths; p++) {
+    let e = start, peak = start, dd = 0, m = 0;
+    for (; m < 60 && e < start + target; m++)
+      for (let t = 0; t < perMonth; t++) { e += e * riskPct / 100 * draw(); peak = Math.max(peak, e); dd = Math.max(dd, 1 - e / peak); }
+    if (e >= start + target) { reached++; months.push(m); }
+    dds.push(dd);
+  }
+  months.sort((a, b) => a - b); dds.sort((a, b) => a - b);
+  const q = (a, x) => a.length ? a[Math.min(a.length - 1, Math.floor(a.length * x))] : null;
+  const meanR = Q.reduce((a, b) => a + b, 0) / Q.length;
+  return {reach5y: reached / paths, median: q(months, 0.5), slow: q(months, 0.8), dd: q(dds, 0.5), badDD: q(dds, 0.9), meanR};
+}
+
+function actionPlan(pf, G, gn){
+  const E = pf.total, risk = (SET.risk || 1) / 100, mood = (meta.mood || {}).state || "neutral";
+  const floor = (LIMITS.floor[mood] ?? 0.15) * E;
+  let cash = pf.cash;
+  const coreH = pf.holdings.filter(h => h.sleeve === "core"), swingH = pf.holdings.filter(h => h.sleeve !== "core");
+  let heat = swingH.reduce((a, h) => a + (h.risk_to_stop || 0), 0);       // the 6% cap is for swing trades
+  const coreShare = (G.core_pct ?? 60) / 100, nCore = pf.core_count || meta.core_count || 4;
+  let coreVal = coreH.reduce((a, h) => a + h.value, 0), swingVal = swingH.reduce((a, h) => a + h.value, 0);
+  const core0 = coreVal, swing0 = swingVal;
+  const catW = {}; pf.holdings.forEach(h => catW[h.category] = (catW[h.category] || 0) + h.value);
+  const held = new Set(pf.holdings.map(h => h.ticker)), A = [];
+  const gbpOf = (r, v) => toGBP(r, v);
+  // 1. sells first: they free money and cut risk
+  pf.holdings.filter(h => h.action === "exit" || h.action === "trim").forEach(h => {
+    const part = h.action === "exit" ? 1 : 1 / 3, freed = h.value * part;
+    cash += freed; catW[h.category] -= freed;
+    if (h.sleeve === "core") coreVal -= freed; else { heat -= (h.risk_to_stop || 0) * part; swingVal -= freed; }
+    A.push({k: "sell", icon: h.action === "exit" ? "🔴" : "🟡", t: h.ticker,
+      title: `${h.action === "exit" ? "Sell all of" : h.sleeve === "core" ? "Swap out" : "Sell about a third of"} ${h.ticker} (≈${gbp(freed)})${h.sleeve === "core" ? " · core" : ""}`, why: h.headline});
+  });
+  // core: fill empty core slots with the top core candidates, equal shares, never chasing a stretched price
+  const slot = coreShare * E / nCore;
+  if (!gn.pause) (pf.core_targets || []).forEach(t => {
+    if (held.has(t)) return;
+    const r = rows.find(x => x.ticker === t); if (!r) return;
+    const room = coreShare * E - coreVal;
+    let amt = Math.min(slot, room, E * LIMITS.stock, E * LIMITS.cat - (catW[r.category] || 0), cash - floor);
+    if (amt < LIMITS.minTrade) return;
+    const ext = r.sma20 ? r.close / r.sma20 - 1 : 0, lim = ext > 0.10 ? r.sma20 * 1.05 : r.close + 0.5 * r.atr;
+    cash -= amt; coreVal += amt; catW[r.category] = (catW[r.category] || 0) + amt; held.add(t);
+    A.push({k: "core", icon: "🌳", t, title: `Core: buy ≈${gbp(amt)} of ${t}${ext > 0.10 ? `, on a dip to ${px(r, lim)}` : `, up to ${px(r, lim)}`}`,
+      why: `#${r.core_rank} core candidate: up ${Math.round(r.m6_1 * 100)}% over 6 months (excluding the last month), above its 200-day average. A long hold: sells only if the trend breaks, momentum fades or the profit lock triggers.${ext > 0.10 ? " Stretched right now, so wait for the dip." : ""}`});
+  });
+  coreH.filter(h => h.action === "add").forEach(h => {
+    const r = rows.find(x => x.ticker === h.ticker) || {currency: h.currency};
+    const amt = Math.min(slot - h.value, coreShare * E - coreVal, E * LIMITS.stock - h.value, cash - floor);
+    if (gn.pause || amt < LIMITS.minTrade) return;
+    const lim = r.sma20 ? Math.min(r.sma20 * 1.02, h.close) : h.close;
+    cash -= amt; coreVal += amt;
+    A.push({k: "add", icon: "➕", t: h.ticker, title: `Core: top up ${h.ticker} by ≈${gbp(amt)}, limit ${px(r, lim)}`, why: h.headline});
+  });
+  // 2. new positions: today's top picks you don't own, best first, inside every limit
+  const picksNew = rows.filter(r => r.top_pick && !held.has(r.ticker)).sort((a, b) => b.composite - a.composite);
+  const swingRoom = () => (1 - coreShare) * E - swingVal;
+  const sized = r => {
+    const perShare = gbpOf(r, r.close - r.stop), price = gbpOf(r, r.close);
+    let amt = perShare > 0 ? E * risk / perShare * price : 0, cap = "your risk per trade";
+    const lim = [[E * LIMITS.stock, "25% per stock"], [E * LIMITS.cat - (catW[r.category] || 0), "40% per category"],
+      [perShare > 0 ? Math.max(0, E * LIMITS.heat - heat) / perShare * price : 0, "6% total risk"], [cash - floor, "cash kept back"], [swingRoom(), "the swing pot's share"]];
+    lim.forEach(([v, why]) => { if (v < amt) { amt = Math.max(0, v); cap = why; } });
+    return {amt, cap, riskGBP: perShare > 0 ? amt / price * perShare : 0};
+  };
+  const unfunded = [];
+  if (!gn.pause) picksNew.forEach(r => {
+    const s = sized(r), ceil = Math.min(r.close + (meta.ceiling_atr || 0.25) * r.atr, r.buy_below || Infinity);
+    if (s.amt < LIMITS.minTrade) { unfunded.push({r, s}); return; }
+    cash -= s.amt; heat += s.riskGBP; swingVal += s.amt; catW[r.category] = (catW[r.category] || 0) + s.amt;
+    A.push({k: "new", icon: "🆕", t: r.ticker, title: `Swing: buy ≈${gbp(s.amt)} of ${r.ticker}, up to ${px(r, ceil)}`,
+      why: `Top pick (composite ${sgn(r.composite)}). Stop ${px(r, r.stop)}: planned loss ≈${gbp(s.riskGBP)}${s.cap !== "your risk per trade" ? ` (size limited by ${s.cap})` : ""}. Skip it if it opens above ${px(r, ceil)}.`});
+  });
+  // 3. rotation: an unfunded top pick vs your weakest holding that has no action of its own
+  unfunded.forEach(({r}) => {
+    const weak = swingH.filter(h => h.action === "hold" && !h.top_pick && h.composite != null && h.composite <= r.composite - 3
+      && !["🟢 Buy setup", "🟡 Tight-stop trade"].includes(h.signal)).sort((a, b) => a.composite - b.composite)[0];
+    if (!weak || gn.pause) return;
+    weak.action = "rotated";
+    A.push({k: "rotate", icon: "🔄", t: weak.ticker, title: `Consider selling ${weak.ticker} (≈${gbp(weak.value)}) to fund ${r.ticker}`,
+      why: `${weak.ticker} is ${esc(weak.signal)} with composite ${sgn(weak.composite)}; ${r.ticker} is a top pick at ${sgn(r.composite)}. Only worth it if you're not holding ${weak.ticker} for a reason the scanner can't see.`});
+  });
+  // 4. adds: winners the position manager flags, at a pullback price, half a normal size
+  if (!gn.pause) swingH.filter(h => h.action === "add").forEach(h => {
+    const r = rows.find(x => x.ticker === h.ticker) || {currency: h.currency, close: h.close, stop: h.stop};
+    const lim = r.sma20 && r.sma20 > h.close * 0.95 ? Math.min(r.sma20, h.close) : h.close - 0.5 * (h.atr || 0);
+    const perShare = gbpOf(r, h.close - h.stop), price = gbpOf(r, h.close);
+    let amt = perShare > 0 ? E * risk * 0.5 / perShare * price : 0;
+    amt = Math.min(amt, E * LIMITS.stock - h.value, cash - floor, perShare > 0 ? Math.max(0, E * LIMITS.heat - heat) / perShare * price : 0);
+    if (amt < LIMITS.minTrade) return;
+    cash -= amt; heat += amt / price * perShare;
+    A.push({k: "add", icon: "➕", t: h.ticker, title: `Add ≈${gbp(amt)} to ${h.ticker} with a limit order at ${px(r, lim)}`,
+      why: `${h.headline}. Half a normal size, and only on a dip to about its 20-day average: never chase.`});
+  });
+  if (gn.pause) A.push({k: "pause", icon: "⏸️", title: "New buys paused: account pain threshold hit",
+    why: gn.giveback >= LIMITS.acctGiveback ? `The account has given back ${Math.round(gn.giveback * 100)}% of its best gain. Sells still apply; new buys resume once it recovers half of that.` : `The account is ${Math.round(gn.drawdown * 100)}% below its peak value. Sells still apply.`});
+  if (!A.length) A.push({k: "none", icon: "💤", title: "Nothing to do today", why: "No sells needed and no top pick fits your limits. Doing nothing is often the right call."});
+  return {A, cashAfter: cash, floor, heatAfter: heat, mood, coreVal, swingVal, core0, swing0, coreShare, nCore,
+    coreRisk: coreH.reduce((a, h) => a + (h.risk_to_stop || 0), 0)};
+}
+
+function optimiserCard(pf){
+  let G = loadGoal();
+  const setupForm = (g) => `<div class="srow">
+      <label>Start value (£)<input id="g-start" type="number" value="${g.start}"></label>
+      <label>Start date<input id="g-date" type="date" value="${g.start_date}"></label>
+      <label>Goal (% gain)<input id="g-pct" type="number" value="${g.target_pct}"></label>
+      <label>Swing trades per month<input id="g-tpm" type="number" min="1" max="20" value="${g.per_month}"></label>
+      <label>Core share (%)<input id="g-core" type="number" min="0" max="90" step="10" value="${g.core_pct ?? 60}"></label></div>
+    <div class="srow"><label>Deposit (£)<input id="g-dep" type="number" placeholder="e.g. 1000"></label>
+      <label>Deposit date<input id="g-depd" type="date" value="${meta.run_date}"></label></div>
+    <div class="wbtns"><button class="btn" id="g-save">Save goal</button></div>
+    <div class="ft">Deposits made after the start date are taken out of the gain, so topping up never counts as profit. Saved on this device only.</div>`;
+  const fresh = !G;
+  if (!G) G = {start: Math.round(pf.total), start_date: meta.run_date, target_pct: 25, per_month: 4, deposits: [], core_pct: 60};
+  const gn = goalNumbers(pf, G), plan = actionPlan(pf, G, gn);
+  const sims = [0.5, 1, 1.5, 2].map(rp => [rp, simulateGoal(pf.total, Math.max(0, gn.target - gn.gain), rp, G.per_month)]);
+  const S = sims.find(x => x[0] === (SET.risk || 1)) || sims[1];
+  const mo = m => m == null ? "—" : m < 1 ? "under a month" : m >= 24 ? `${(m / 12).toFixed(1)} years` : `${m} months`;
+  const simRows = sims.map(([rp, s]) => s ? `<tr class="${rp === (SET.risk || 1) ? "me" : ""}"><td>${rp}%</td><td>${mo(s.median)}</td><td>${mo(s.slow)}</td><td>${Math.round(s.dd * 100)}%</td><td>${Math.round(s.badDD * 100)}%</td><td>${Math.round(s.reach5y * 100)}%</td></tr>` : "").join("");
+  const bar = Math.max(0, Math.min(1, gn.progress));
+  $("optimiser").innerHTML = `<div class="ecard">
+    <h4>🎯 Goal: +${G.target_pct}% on ${gbp(G.start + gn.deposits)} → ${gbp(G.start + gn.deposits + gn.target)}</h4>
+    ${fresh ? `<div class="note">Starting from today's account value. Open "Goal settings" to change it, and record each top-up as a deposit when it lands, so it isn't counted as profit.</div>` : ""}
+    <div class="gbar"><i style="width:${bar * 100}%"></i></div>
+    <p class="etext"><b>${gn.gain >= 0 ? "Gained" : "Down"} ${gbp(Math.abs(gn.gain))}</b> of ${gbp(gn.target)} (${Math.round(gn.progress * 100)}% of the way) since ${fmtDate(G.start_date)}.
+      ${gn.deposits ? `Excludes ${gbp(gn.deposits)} of deposits.` : ""} Account peak drop: ${Math.round(gn.drawdown * 100)}%.${gn.peakGain > 0 ? ` Best gain so far ${gbp(gn.peakGain)}; given back ${Math.round(gn.giveback * 100)}%.` : ""}</p>
+    ${S[1] ? `<p class="etext">At your ${SET.risk || 1}% risk per trade and about ${G.per_month} trades a month, the tested results suggest a typical <b>${mo(S[1].median)}</b> to reach it (slower 1 in 5: ${mo(S[1].slow)}), with a typical dip of ${Math.round(S[1].dd * 100)}% along the way.${S[1].meanR <= 0 ? " <b>Warning: the tested average trade is negative after costs, so the goal isn't reachable on current evidence.</b>" : ""}</p>
+      <details><summary>Risk vs time to goal</summary>
+      <table class="etable"><tr><th>Risk/trade</th><th>Typical</th><th>Slow case</th><th>Typical dip</th><th>Bad dip (1 in 10)</th><th>Reached in 5y</th></tr>${simRows}</table>
+      <div class="ft">More risk gets there faster on average, but the dips grow just as fast. The goal never raises your risk limits: change risk yourself in Trade plan settings if you choose to. Rough model: it covers the swing trades only and assumes future trades look like the tested ones, which isn't guaranteed. Whatever the core pot earns comes on top; it isn't modelled until the fair momentum test is done.</div></details>` : `<p class="ft">The time-to-goal estimate appears after the next research run.</p>`}
+    <h4 style="margin-top:14px">Your two pots</h4>
+    <div class="pgrid"><span>🌳 Core (long holds)</span><b>${gbp(plan.core0)} <small>→ ${gbp(plan.coreVal)} after today's plan · target ${Math.round(plan.coreShare * 100)}% ≈ ${gbp(plan.coreShare * pf.total)}, up to ${plan.nCore} stocks</small></b>
+      <span>⚡ Swing trades</span><b>${gbp(plan.swing0)} <small>→ ${gbp(plan.swingVal)} after today's plan · target ${Math.round((1 - plan.coreShare) * 100)}% ≈ ${gbp((1 - plan.coreShare) * pf.total)}</small></b></div>
+    <div class="ft">Core today: ${(pf.holdings.filter(h => h.sleeve === "core").map(h => esc(h.ticker)).join(", ")) || "none yet"}. Top core candidates: ${(pf.core_targets || []).map(esc).join(", ") || "none qualify today"}.
+      ${(() => { const d = G.core_review ? -daysTo(G.core_review) : 99; return d >= 28 ? `<b>Monthly core review due.</b> Check the "swap out" lines below, then <a href="#" id="g-rev">mark it done</a>.` : `Next core review in about ${28 - d} days.`; })()}</div>
+    <h4 style="margin-top:14px">Today's action plan</h4>
+    <ul class="aplan">${plan.A.map(a => `<li><span>${a.icon}</span><span><b>${esc(a.title)}</b><div class="ft">${a.why}</div></span></li>`).join("")}</ul>
+    <div class="ft">Swing limits: ${SET.risk || 1}% risk per trade · ${LIMITS.heat * 100}% total swing risk · core risk to its stops now ≈${gbp(plan.coreRisk)} · ${LIMITS.stock * 100}% per stock · ${LIMITS.cat * 100}% per category · ${gbp(plan.floor)} cash kept back (market ${esc(plan.mood)}) · new buys pause if the account gives back ${LIMITS.acctGiveback * 100}% of its best gain or drops ${LIMITS.acctDrawdown * 100}% from its peak.
+    After these: cash ≈${gbp(plan.cashAfter)}, swing risk if every stop is hit ≈${gbp(plan.heatAfter)} (${(plan.heatAfter / pf.total * 100).toFixed(1)}%).</div>
+    <details style="margin-top:10px"><summary>Goal settings and deposits</summary>${setupForm(G)}
+      ${(G.deposits || []).length ? `<div class="ft">Deposits: ${G.deposits.map((d, i) => `${fmtDate(d.date)} ${gbp(d.amount)} <a href="#" data-del="${i}">remove</a>`).join(" · ")}</div>` : ""}</details>
+  </div>`;
+  $("g-save").onclick = () => {
+    const dep = parseFloat($("g-dep").value);
+    const g = {start: parseFloat($("g-start").value) || 2000, start_date: $("g-date").value || meta.run_date,
+      target_pct: parseFloat($("g-pct").value) || 25, per_month: Math.max(1, parseInt($("g-tpm").value) || 4), deposits: G.deposits || [],
+      core_pct: Math.min(90, Math.max(0, parseFloat($("g-core").value) || 0)), core_review: G.core_review};
+    if (dep > 0) g.deposits.push({date: $("g-depd").value || meta.run_date, amount: dep});
+    saveGoal(g); optimiserCard(pf);
+  };
+  if ($("g-rev")) $("g-rev").onclick = e => { e.preventDefault(); G.core_review = meta.run_date; saveGoal(G); optimiserCard(pf); };
+  $("optimiser").querySelectorAll("[data-del]").forEach(a => a.onclick = e => { e.preventDefault(); G.deposits.splice(+a.dataset.del, 1); saveGoal(G); optimiserCard(pf); });
+}
+
 function renderPortfolio(pf){
   const g = v => (v < 0 ? "−£" : "£") + Math.abs(Math.round(v)).toLocaleString();
   const pc = (v, d = 1) => `${v >= 0 ? "+" : ""}${(v * 100).toFixed(d)}%`;
@@ -854,11 +1342,12 @@ function renderPortfolio(pf){
   const hs = pf.holdings.map(h => {
     const r = rows.find(x => x.ticker === h.ticker) || {currency: h.ticker.endsWith(".L") ? "GBp" : "USD"};
     return `<div class="pfh-item">
-      <div class="pfh-top"><span class="tk" data-t="${esc(h.ticker)}">${esc(h.ticker)}</span><span class="pill ${icon[h.action][2]}">${icon[h.action][0]} ${icon[h.action][1]}</span></div>
+      <div class="pfh-top"><span class="tk" data-t="${esc(h.ticker)}">${esc(h.ticker)}</span><span class="ft">${h.sleeve === "core" ? "🌳 core" : h.sleeve === "swing" ? "⚡ swing" : ""}</span><span class="pill ${icon[h.action][2]}">${icon[h.action][0]} ${icon[h.action][1]}</span></div>
       <div class="qhead" style="font-size:14px;margin:4px 0">${esc(h.headline)}</div>
       <div class="pgrid"><span>Value</span><b>${g(h.value)} <small>(${Math.round(h.weight * 100)}% of portfolio)</small></b>
         <span>Profit/loss</span><b class="${h.pnl >= 0 ? "up" : "dn"}">${g(h.pnl)} <small>(${pc(h.pnl_pct)})</small></b>
         ${h.stop ? `<span>Stop</span><b>${px(r, h.stop)} <small>(${h.stop_kind}, ${h.stop_gap >= 0 ? "already broken" : pc(h.stop_gap) + " away"})</small></b>` : ""}
+        ${h.lock_armed ? `<span>Best gain</span><b>${pc(h.peak_gain_pct)} <small>(given back ${Math.round(Math.max(0, h.giveback) * 100)}%; warns at 15%, sells at 20%)</small></b>` : ""}
         ${h.signal ? `<span>Scanner signal</span><b>${esc(h.signal)}</b>` : ""}</div>
       <ul class="tlist">${h.reasons.map(x => `<li>${esc(x)}</li>`).join("")}</ul></div>`;
   }).join("");
@@ -871,7 +1360,9 @@ function renderPortfolio(pf){
       <div class="wgrid">${cats}</div>
       <div class="ft">As of the evening scan on ${fmtDate(pf.date)}. Suggestions are discipline rules, not forecasts: the scanner hasn't shown it can pick winners within this list.
       <a href="#" id="pf-lock">Lock</a></div></div>
+    <div id="optimiser"></div>
     <div class="pfh-list">${hs}</div>`;
+  safe("optimiser", () => optimiserCard(pf));
   $("pf-lock").onclick = e => { e.preventDefault(); try { localStorage.removeItem(PF_KEY); } catch (x) {} lockedView(); };
   $("portfolio").querySelectorAll(".tk[data-t]").forEach(t => t.onclick = () => {
     state.q = t.dataset.t; $("q").value = t.dataset.t; state.cat = ""; $("cat").value = ""; state.sig = ""; chips(); list(true);
@@ -916,6 +1407,7 @@ async function loadLive(){
     if (L.scan_date !== meta.run_date) return;   // prices from before the latest scan
     LIVE = L;
     const t = new Date(L.updated).toLocaleTimeString("en-GB", {hour: "2-digit", minute: "2-digit"});
+    LIVE_T = t;
     $("livenote").textContent = `Prices updated ${t} (your time) by the hourly watch. Scores update after the evening scan.`;
     picks(); list();
   } catch (e) {}
@@ -935,6 +1427,19 @@ function changesSection(){
   });
 }
 
+function coreSection(){
+  const cs = rows.filter(r => r.core_rank).sort((a, b) => a.core_rank - b.core_rank).slice(0, 8);
+  const L = (meta.lab || {}).results || (meta.lab || {}).rows || [];
+  if (!cs.length) { $("coresec").innerHTML = `<div class="nopick">No stock qualifies for the core today (rising over 6 months, above its 200-day average, fundamentals not negative).</div>`; return; }
+  $("coresec").innerHTML = `<div class="ecard"><table class="etable"><tr><th>#</th><th>Stock</th><th class="n">6-month move</th><th class="n">Better than</th><th>Signal</th></tr>
+    ${cs.map(r => `<tr class="${r.core_target ? "me" : ""}" data-t="${esc(r.ticker)}"><td>${r.core_rank}</td><td>${esc(r.ticker)} <span class="ft">${esc(r.category)}</span></td><td class="n">${sgn(Math.round(r.m6_1 * 100))}%</td><td class="n">${Math.round(r.m6_pct * 100)}%</td><td>${esc(r.signal)}</td></tr>`).join("")}</table>
+    <div class="ft">Ranked by 6-month momentum, skipping the last month (the strategy lab's best longer-hold signal). The top ${meta.core_count || 4} (bold) are today's core targets. Core holds are reviewed monthly, not traded daily. Caveat: the lab's result may be flattered because the list only contains today's AI winners; a fairer test with faded names is next.</div></div>`;
+  $("coresec").querySelectorAll("tr[data-t]").forEach(tr => tr.onclick = () => {
+    state.q = tr.dataset.t; $("q").value = tr.dataset.t; state.cat = ""; $("cat").value = ""; state.sig = ""; chips(); list(true);
+    $("allh").scrollIntoView({behavior: "smooth"});
+  });
+}
+
 function picks(){
   const ps = rows.filter(r => r.top_pick).sort((a,b) => b.composite - a.composite);
   if (!ps.length) { $("picks").innerHTML = `<div class="nopick">No stock passed every check today. That's normal: no trade is better than a weak one. The best candidates are still ranked below.</div>`; return; }
@@ -945,7 +1450,7 @@ function picks(){
       <ul>
         <li>${esc(r.tech_reason)}</li>
         <li>${esc(r.fund_reason)}</li>
-        ${r.bt_cases ? `<li>Past setups like this: ${r.bt_win}% up after 5 days (any day: ${r.bt_base}%)</li>` : ""}
+        ${(r.evidence || {}).trades ? `<li>This plan on ${esc(r.ticker)}'s own past setups: ${sgn(r.evidence.avg_r.toFixed(2))}R average over ${r.evidence.trades} trades, after costs</li>` : ""}
         ${LIVE && LIVE.prices[r.ticker] ? `<li>Today so far: ${sgn(LIVE.prices[r.ticker].chg)}% (live)</li>` : ""}
       </ul>
       ${tradePlan(r)}
@@ -973,8 +1478,21 @@ function list(openFirst){
     d.querySelectorAll(".tabs button").forEach(x => x.classList.toggle("on", x === b));
     d.querySelectorAll(".tab").forEach(t => t.hidden = t.dataset.pane !== b.dataset.tab);
     if (b.dataset.tab === "tv") loadTV(d.querySelector(".tvbox"));
+    if (b.dataset.tab === "wk") openWorkings(d);
   });
   if (openFirst && rs.length === 1) $("list").querySelector(".item").classList.add("open");
+}
+
+function openWorkings(d){
+  const pane = d.querySelector('[data-pane="wk"]');
+  if (pane.dataset.done) return;
+  const r = rows.find(x => x.ticker === d.parentElement.dataset.t);
+  pane.innerHTML = workingsTab(r); pane.dataset.done = "1";
+  const wi = pane.querySelector(".whatif"), res = wi.querySelector(".wires");
+  const upd = () => { const o = {}; wi.querySelectorAll("input").forEach(i => o[i.dataset.o] = i.checked); res.innerHTML = whatIfResult(r, o); };
+  wi.querySelectorAll("input").forEach(i => i.onchange = upd); upd();
+  pane.querySelector(".dis").onclick = () => disForm(r, pane.querySelector(".disform"));
+  pane.querySelector(".ask").onclick = () => askClaude(r, pane.querySelector(".askmsg"));
 }
 
 function controls(){
@@ -991,9 +1509,9 @@ function controls(){
 // each part renders on its own, so a problem in one never blanks the rest of the page
 const safe = (name, fn) => { try { fn(); } catch (e) { console.error(name, e); } };
 safe("header", header); safe("today", todayCard); safe("settings", settingsCard); safe("changes", changesSection);
-safe("picks", picks); safe("chips", chips); safe("best", best);
+safe("picks", picks); safe("core", coreSection); safe("chips", chips); safe("best", best);
 safe("lab", () => { const h = labCard(); $("labsec").innerHTML = h || `<div class="nopick">The strategy lab fills in after the next monthly research run.</div>`; });
-safe("engine", engineSection); safe("controls", controls); safe("list", () => list());
+safe("engine", engineSection); safe("mycalls", myCalls); safe("controls", controls); safe("list", () => list());
 loadLive(); portfolioSection();
 if ("serviceWorker" in navigator && location.protocol === "https:") navigator.serviceWorker.register("sw.js");
 </script>
