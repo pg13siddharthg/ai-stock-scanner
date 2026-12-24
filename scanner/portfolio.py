@@ -202,7 +202,7 @@ def decrypt(blob: dict, passphrase: str) -> dict:
 
 def alert_lines(pf: dict) -> list[str]:
     """For the phone alert: tickers and actions only, no amounts (ntfy topics are not truly private)."""
-    icon = {"exit": "🔴 EXIT", "trim": "🟡 TRIM", "add": "🟢 ADD", "hold": "⚪ HOLD"}
+    icon = {"exit": "🔴 EXIT", "trim": "🟡 TRIM", "add": "🟢 ADD?", "hold": "⚪ HOLD"}
     lines = ["📌 YOUR PORTFOLIO"]
     for h in pf["holdings"]:
         if h["action"] != "hold" or h.get("pain_warning") or any("Results due" in x for x in h["reasons"]):
@@ -214,5 +214,7 @@ def alert_lines(pf: dict) -> list[str]:
     if holds:
         lines.append("⚪ Hold: " + ", ".join(holds))
     lines += [f"⚠️ {w}" for w in pf["warnings"]]
+    if any(h["action"] == "add" for h in pf["holdings"]):
+        lines.append("ADD? = a candidate: today's plan decides which buys get funded, in order of conviction.")
     lines.append("Details: unlock My portfolio on the dashboard.")
     return lines

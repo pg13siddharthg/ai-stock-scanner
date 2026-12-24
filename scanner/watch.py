@@ -85,6 +85,10 @@ def check(latest: dict, prices: dict[str, float], holdings: dict, qqq_prev: floa
                            "text": f"{'📈' if move > 0 else '📉'} {t} ({who}) {move:+.1f}% today, at {p:g}"})
         elif not who and abs(move) >= MOVE_ANY:
             events.append({"key": f"{t}:big", "text": f"⚡ {t} {move:+.1f}% today, at {p:g}"})
+        z = s.get("zone")
+        if z and z[0] <= p <= z[1] and not (z[0] <= s["close"] <= z[1]):
+            events.append({"key": f"{t}:zone", "text": f"🌳 {t} (master core list) dipped into its buy zone {z[0]:g}–{z[1]:g}: now {p:g}. "
+                                                       "A chance to add a core tranche: check today's plan."})
     q = prices.get("QQQ")
     if q and qqq_prev:
         qm = (q / qqq_prev - 1) * 100

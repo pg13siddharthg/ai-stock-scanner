@@ -1,5 +1,17 @@
 """Core + swing: longer holds at the centre of the portfolio, short swing trades around them.
 
+Opportunistic accumulation
+  - A master core list (the 8 best qualifiers) is re-ranked every day.
+  - Core buying is opportunistic: a master-list stock is only bought when it offers a good entry,
+    one third of its share at a time (tranches). Triggers, all inside a long-term uptrend:
+      pullback  : the price is back in its buy zone, between its 20- and 50-day averages
+      oversold  : RSI 40 or lower while still above the 200-day average
+      sharp dip : down 6% or more over 5 days while still above the 200-day average
+      confirmed : it's also a swing top pick today (passed every check), so it's bought as core,
+                  not as a swing trade: one brain, one label
+    Not during earnings week. The core share is a ceiling, not a target: the pot grows as
+    opportunities come, and unused money stays available for swing trades.
+
 Core pot
   - Picked by 6-month momentum (skipping the last month): the strategy lab's best longer-hold
     result. To qualify: rising over 6 months, above its 200-day average, fundamentals not negative.
@@ -17,7 +29,8 @@ also name them yourself with the optional CORE_TICKERS GitHub secret (e.g. "NVDA
 """
 import pandas as pd
 
-DEFAULT_COUNT = 4
+DEFAULT_COUNT = 4           # core slots (how many long holds at most)
+MASTER = 8                  # the master core list: the best qualifiers, reviewed every day
 ARM_GAIN = 0.15             # core profit lock arms at +15%
 WARN, ACT = 0.15, 0.20      # share of the best gain given back
 CUSHION_WARN, CUSHION_ACT = 2.5, 3.0   # minimum room below the peak, in ATRs
@@ -50,10 +63,39 @@ def rank(df: pd.DataFrame, extra: pd.DataFrame, n: int) -> tuple[pd.DataFrame, p
     order = df[df["core_ok"]].sort_values("m6_1", ascending=False).index
     df["core_rank"] = None
     df.loc[order, "core_rank"] = range(1, len(order) + 1)
-    df["core_target"] = df["core_rank"].map(lambda r: r is not None and not pd.isna(r) and r <= n)
+    df["core_target"] = df["core_rank"].map(lambda r: r is not None and not pd.isna(r) and r <= MASTER)  # master list
+    df = _zones(df)
     if not extra.empty:
         extra["core_rank"], extra["core_target"] = None, False
+        extra = _zones(extra)
     return df, extra
+
+
+def _zones(d: pd.DataFrame) -> pd.DataFrame:
+    """Buy zone and today's opportunity for each stock (only meaningful for core qualifiers)."""
+    lo_l, hi_l, opp_l = [], [], []
+    for r in d.to_dict("records"):
+        s20, s50, s200, c = r.get("sma20"), r.get("sma50"), r.get("sma200"), r["close"]
+        if not r.get("core_ok") or s50 is None or pd.isna(s50) or s200 is None or pd.isna(s200):
+            lo_l.append(None); hi_l.append(None); opp_l.append(None)
+            continue
+        lo = max(min(s20, s50) * 0.98, s200)
+        hi = max(s20, s50) * 1.01
+        why = None
+        if r.get("signal") == "⚠️ Earnings risk":
+            why = None
+        elif r.get("top_pick"):
+            why = "passed every swing check today (a top pick), so momentum and the chart agree"
+        elif lo <= c <= hi:
+            why = "pullback into its buy zone (between its 20- and 50-day averages)"
+        elif r.get("rsi") is not None and r["rsi"] <= 40 and c > s200:
+            why = f"oversold (RSI {r['rsi']:.0f}) while still in a long-term uptrend"
+        elif r.get("chg_5d") is not None and r["chg_5d"] <= -6 and c > s200:
+            why = f"sharp dip ({r['chg_5d']:+.0f}% in 5 days) while still in a long-term uptrend"
+        lo_l.append(round(float(lo), 2)); hi_l.append(round(float(hi), 2)); opp_l.append(why)
+    d = d.copy()
+    d["core_zone_lo"], d["core_zone_hi"], d["core_opp"] = lo_l, hi_l, opp_l
+    return d
 
 
 def manage(pf: dict, rows: pd.DataFrame, prev: dict, named: str, n: int) -> dict:
@@ -74,6 +116,10 @@ def manage(pf: dict, rows: pd.DataFrame, prev: dict, named: str, n: int) -> dict
         sleeves[t] = h["sleeve"] = sl
         if sl == "core" and t in R.index and h.get("atr"):
             _core_rules(h, R.loc[t])
+        elif sl == "swing" and t in R.index:
+            m = R.loc[t].get("m6_1")
+            if m is None or pd.isna(m):
+                h["reasons"].append("Swing only for now: it's too new for the core pot (needs about 6 months of prices).")
     order = {"exit": 0, "trim": 1, "add": 2, "hold": 3}
     pf["holdings"] = sorted(holdings, key=lambda x: (order.get(x["action"], 3), -x["value"]))
     pf["sleeves"] = sleeves
@@ -110,8 +156,8 @@ def _core_rules(h: dict, r) -> None:
         action, head = "exit", "Fundamentals turned negative: the long-term case has weakened"
     elif pct is not None and pct < FADED:
         action, head = "trim", "Momentum has faded to the bottom third: swap it at the monthly core review"
-    elif (r.get("core_target") and h["pnl_pct"] > 0 and ext <= 0.10 and h["weight"] < 0.25):
-        action, head = "add", "Still a top core pick and in profit: top it up towards its core share on a dip"
+    elif r.get("core_target") and r.get("core_opp") and h["weight"] < 0.25:
+        action, head = "add", f"Opportunity to accumulate: {r['core_opp']}"
     else:
         action, head = "hold", "Core hold: long-term trend and momentum intact"
     if armed and warn and close <= warn and action != "exit":

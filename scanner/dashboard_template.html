@@ -121,6 +121,14 @@ footer{margin-top:30px;color:var(--muted);font-size:12.5px;line-height:1.6}
 .aplan{list-style:none;margin:0 0 8px;padding:0;font-size:14px}
 .aplan li{display:grid;grid-template-columns:26px 1fr;padding:7px 0;border-bottom:1px solid var(--line)}
 .etable tr.me td{font-weight:600}
+.verdict{font-size:13.5px;padding:7px 10px;border-radius:8px;margin:4px 0 10px;background:var(--soft);border-left:4px solid var(--line)}
+.v-buy{border-left-color:var(--green)}.v-sell{border-left-color:var(--red)}.v-skip{border-left-color:var(--amber)}.v-rotate{border-left-color:var(--blue)}
+.conv{display:inline-block;font-size:11.5px;font-weight:600;padding:1px 7px;border-radius:99px;background:var(--soft);border:1px solid var(--line)}
+.trends h4{margin:16px 0 6px;font-size:12px;text-transform:uppercase;letter-spacing:.05em;color:var(--muted)}
+.ybar{height:8px;background:var(--soft);border-radius:4px;overflow:hidden;min-width:60px}.ybar i{display:block;height:100%;background:var(--blue)}
+.tvfbox{min-height:560px}
+.hscroll{overflow-x:auto;-webkit-overflow-scrolling:touch}
+.tabs{flex-wrap:wrap}
 .note{background:var(--amber-bg);color:var(--amber);padding:6px 10px;border-radius:8px;font-size:13px;margin-bottom:10px}
 .checks{list-style:none;margin:0 0 16px;padding:0;font-size:13.5px}
 .checks li{display:grid;grid-template-columns:22px 1fr auto;gap:6px;padding:4px 0;border-bottom:1px solid var(--line)}
@@ -222,7 +230,7 @@ svg.qbars{width:100%;height:120px;display:block}
   <h2>⭐ Top picks today</h2>
   <div id="picks"></div>
 
-  <h2>🌳 Core candidates (long holds)</h2>
+  <h2>🌳 Master core list (long holds)</h2>
   <div id="coresec"></div>
 
   <h2>Signals today</h2>
@@ -527,6 +535,7 @@ function fundamentals(r){
       </div>
     </div>
     ${qbars(r.quarters, cur)}
+    ${trendsSection(r)}
     <div class="ft" style="margin-top:10px">Fundamentals last refreshed ${r.fund_fetched ? fmtDate(r.fund_fetched) : "—"} (weekly, and after each earnings report). Source: Yahoo Finance.</div>`;
 }
 
@@ -543,6 +552,99 @@ const MEANING = {
 
 
 // ---------- TradingView live chart (free widget, loaded only when you open the tab) ----------
+// ---------- fundamental trends: where the business has been heading ----------
+function cagr(a, b, n){ return a > 0 && b > 0 && n > 0 ? Math.pow(b / a, 1 / n) - 1 : null; }
+function trendRead(r){
+  const Y = (r.years || []).filter(y => y.rev), Q = (r.quarters || []).filter(q => q.rev), L = [];
+  let growing = null, margins = null;
+  if (Y.length >= 2) {
+    const g = cagr(Y[0].rev, Y[Y.length - 1].rev, Y.length - 1);
+    if (g != null) { growing = g; L.push(`Revenue ${g >= 0 ? "grew" : "shrank"} about ${Math.abs(Math.round(g * 100))}% a year from ${Y[0].y} to ${Y[Y.length - 1].y}.`); }
+    const m0 = Y[0].op != null ? Y[0].op / Y[0].rev : null, m1 = Y[Y.length - 1].op != null ? Y[Y.length - 1].op / Y[Y.length - 1].rev : null;
+    if (m0 != null && m1 != null) { margins = m1 - m0; L.push(`Operating margin ${m1 > m0 + 0.01 ? "widened" : m1 < m0 - 0.01 ? "narrowed" : "held steady"}: ${Math.round(m0 * 100)}% → ${Math.round(m1 * 100)}%.`); }
+    const e0 = Y[0].eps, e1 = Y[Y.length - 1].eps;
+    if (e0 != null && e1 != null) L.push(`Earnings per share: ${num(e0, 2)} → ${num(e1, 2)}${e0 > 0 && e1 > 0 ? ` (${sgn(Math.round(cagr(e0, e1, Y.length - 1) * 100))}% a year)` : ""}.`);
+    const f1 = Y[Y.length - 1].fcf; if (f1 != null) L.push(`Free cash flow last year: ${money(f1, (r.profile || {}).financialCurrency || "USD")}${f1 < 0 ? " (burning cash)" : ""}.`);
+  }
+  if (Q.length >= 5) {
+    const last = Q[Q.length - 1], yago = Q[Q.length - 5], prev = Q[Q.length - 2], pyago = Q.length >= 6 ? Q[Q.length - 6] : null;
+    const g1 = last.rev / yago.rev - 1, g0 = pyago ? prev.rev / pyago.rev - 1 : null;
+    L.push(`Latest quarter: revenue ${sgn(Math.round(g1 * 100))}% vs a year earlier${g0 != null ? `, ${g1 > g0 + 0.02 ? "speeding up" : g1 < g0 - 0.02 ? "slowing down" : "about the same pace"} (previous quarter ${sgn(Math.round(g0 * 100))}%)` : ""}.`);
+  }
+  let head = "Not enough history to judge the trend.";
+  if (growing != null) head = growing > 0.2 && (margins ?? 0) >= 0 ? "Growing fast and getting more profitable."
+    : growing > 0.2 ? "Growing fast, but margins are under pressure."
+    : growing > 0.05 && (margins ?? 0) >= 0 ? "Steady growth with stable or improving margins."
+    : growing > 0 ? "Slow growth." : "Shrinking: revenue has been falling.";
+  return {head, L};
+}
+
+function yearTable(r){
+  const Y = (r.years || []).filter(y => y.rev), cur = (r.profile || {}).financialCurrency || "USD";
+  if (Y.length < 2) return "";
+  const max = Math.max(...Y.map(y => y.rev));
+  return `<div class="hscroll"><table class="wtable"><tr><th>Year</th><th>Revenue</th><th class="n">Growth</th><th class="n">Gross</th><th class="n">Op. margin</th><th class="n">EPS</th><th class="n">Free cash</th></tr>
+    ${Y.map((y, i) => `<tr><td>${y.y}</td><td><div class="ybar"><i style="width:${y.rev / max * 100}%"></i></div><span class="ft">${money(y.rev, cur)}</span></td>
+      <td class="n">${i ? pct(y.rev / Y[i - 1].rev - 1, 0) : "—"}</td><td class="n">${y.gp != null ? pct(y.gp / y.rev, 0) : "—"}</td>
+      <td class="n">${y.op != null ? pct(y.op / y.rev, 0) : "—"}</td><td class="n">${y.eps != null ? num(y.eps, 2) : "—"}</td><td class="n">${y.fcf != null ? money(y.fcf, cur) : "—"}</td></tr>`).join("")}</table></div>`;
+}
+
+function lineChart(series, labels, fmt){
+  // small multi-line chart: series = [{name, vals, color}]
+  const all = series.flatMap(s => s.vals).filter(v => v != null);
+  if (all.length < 3) return "";
+  const w = 320, h = 110, pad = 18, mn = Math.min(...all), mx = Math.max(...all), span = (mx - mn) || 1, n = labels.length;
+  const X = i => pad + i * (w - 2 * pad) / Math.max(1, n - 1), Yy = v => h - 22 - (v - mn) / span * (h - 40);
+  const lines = series.map(s => {
+    const pts = s.vals.map((v, i) => v == null ? null : `${X(i).toFixed(1)},${Yy(v).toFixed(1)}`).filter(Boolean);
+    const lastI = s.vals.length - 1 - [...s.vals].reverse().findIndex(v => v != null);
+    return `<polyline fill="none" stroke="${s.color}" stroke-width="2" points="${pts.join(" ")}"/>
+      <text x="${Math.min(X(lastI), w - 30).toFixed(1)}" y="${(Yy(s.vals[lastI]) - 5).toFixed(1)}" font-size="10" fill="${s.color}">${fmt(s.vals[lastI])}</text>`;
+  }).join("");
+  const lab = labels.map((l, i) => i % Math.ceil(n / 4) === 0 || i === n - 1 ? `<text x="${X(i).toFixed(1)}" y="${h - 4}" font-size="9.5" text-anchor="middle" fill="var(--muted)">${esc(l)}</text>` : "").join("");
+  return `<svg class="qbars" viewBox="0 0 ${w} ${h}">${lines}${lab}</svg>
+    <div class="ft">${series.map(s => `<span style="color:${s.color}">●</span> ${esc(s.name)}`).join(" &nbsp; ")}</div>`;
+}
+
+function trendsSection(r){
+  const T = trendRead(r), Q = (r.quarters || []).filter(q => q.rev), H = r.fund_hist || [];
+  const qm = Q.length >= 3 ? lineChart([
+      {name: "Gross margin", vals: Q.map(q => q.gp != null ? q.gp / q.rev : null), color: "var(--green)"},
+      {name: "Operating margin", vals: Q.map(q => q.op != null ? q.op / q.rev : null), color: "var(--blue)"}],
+      Q.map(q => q.q), v => pct(v, 0)) : "";
+  const yoy = Q.length >= 5 ? lineChart([{name: "Revenue growth vs a year earlier", vals: Q.map((q, i) => i >= 4 ? q.rev / Q[i - 4].rev - 1 : null), color: "var(--orange)"}],
+      Q.map(q => q.q), v => pct(v, 0)) : "";
+  let analyst = `<div class="ft">Builds up from the weekly snapshots: ${H.length} reading${H.length === 1 ? "" : "s"} so far. A trend shows from 3.</div>`;
+  if (H.length >= 3) {
+    const t0 = H.find(x => x.targetMeanPrice != null), t1 = [...H].reverse().find(x => x.targetMeanPrice != null);
+    const e0 = H.find(x => x.eps_growth_next_year != null), e1 = [...H].reverse().find(x => x.eps_growth_next_year != null);
+    analyst = `<p class="etext">${t0 && t1 ? `Average price target ${px(r, t0.targetMeanPrice)} → ${px(r, t1.targetMeanPrice)} (${sgn(((t1.targetMeanPrice / t0.targetMeanPrice - 1) * 100).toFixed(1))}%) since ${fmtDate(t0.date)}.` : ""}
+      ${e0 && e1 ? ` Expected EPS growth next year ${pct(e0.eps_growth_next_year, 0)} → ${pct(e1.eps_growth_next_year, 0)}.` : ""}</p>
+      ${lineChart([{name: "Average price target", vals: H.map(x => x.targetMeanPrice), color: "var(--blue)"}], H.map(x => fmtDate(x.date)), v => px(r, v))}`;
+  }
+  return `<div class="trends"><h4>Trajectory</h4>
+    <div class="qread"><div class="qhead">${esc(T.head)}</div><ul>${T.L.map(x => `<li><span>•</span><span>${esc(x)}</span></li>`).join("")}</ul></div>
+    ${yearTable(r)}
+    ${qm ? `<h4>Quarterly margins</h4>${qm}` : ""}
+    ${yoy ? `<h4>Quarterly revenue growth</h4>${yoy}` : ""}
+    <h4>Analysts' view over time</h4>${analyst}</div>`;
+}
+
+function loadTVFin(box){
+  // TradingView's free Fundamental Data widget: full statements, ratios and history, for checking things yourself
+  if (!box || box.dataset.done) return;
+  box.dataset.done = "1";
+  const dark = window.matchMedia && matchMedia("(prefers-color-scheme: dark)").matches;
+  box.innerHTML = `<div class="tradingview-widget-container"><div class="tradingview-widget-container__widget"></div></div>`;
+  const sc = document.createElement("script");
+  sc.type = "text/javascript"; sc.async = true;
+  sc.src = "https://s3.tradingview.com/external-embedding/embed-widget-financials.js";
+  sc.innerHTML = JSON.stringify({isTransparent: false, largeChartUrl: "", displayMode: "regular", width: "100%", height: 560,
+    colorTheme: dark ? "dark" : "light", symbol: box.dataset.sym, locale: "en"});
+  sc.onerror = () => { box.innerHTML = `<div class="ft" style="padding:10px">The financials couldn't load. Check your connection, or open them on TradingView using the link below.</div>`; delete box.dataset.done; };
+  box.querySelector(".tradingview-widget-container").appendChild(sc);
+}
+
 function tvSymbol(r){
   if (r.ticker.endsWith(".L")) return "LSE:" + r.ticker.slice(0, -2).replace(".", "_");
   return r.ticker.replace("-", ".");
@@ -631,6 +733,7 @@ function signalTab(r){
   const bt = E.trades ? `this stock only: ${E.trades} past trades with today's plan, ${Math.round(E.win_rate*100)}% won, average ${sgn(E.avg_r.toFixed(2))}R after costs` : "not enough history on this stock";
   const checks = (r.checks || []).map(c => `<li>${mark(c.ok)}<span>${esc(c.label)}</span><span class="d">${esc(c.detail)}</span></li>`).join("");
   return `
+    ${PLAN && PLAN[r.ticker] ? `<div class="verdict v-${PLAN[r.ticker].s}">📋 Your plan today: ${esc(PLAN[r.ticker].text)}</div>` : ""}
     ${tradePlan(r)}
     ${techRead(r)}
     <h4 style="margin:0 0 6px;font-size:12px;text-transform:uppercase;letter-spacing:.05em;color:var(--muted)">Top-pick checklist</h4>
@@ -915,12 +1018,14 @@ function item(r){
       <div class="sig">${pill(r.signal)}<span class="ft">Fund ${sgn(r.fund_score)} · Tech ${sgn(r.tech_score)} · #${r.rank_category} in category</span></div>
     </div>
     <div class="detail">
-      <div class="tabs"><button class="on" data-tab="sig">Signal &amp; rationale</button><button data-tab="wk">Workings</button><button data-tab="fun">Fundamentals</button><button data-tab="tv">Live chart</button></div>
+      <div class="tabs"><button class="on" data-tab="sig">Signal &amp; rationale</button><button data-tab="wk">Workings</button><button data-tab="fun">Fundamentals</button><button data-tab="tv">Live chart</button><button data-tab="tvf">Live financials</button></div>
       <div class="tab" data-pane="sig">${signalTab(r)}</div>
       <div class="tab" data-pane="wk" hidden></div>
       <div class="tab" data-pane="fun" hidden>${fundamentals(r)}</div>
       <div class="tab" data-pane="tv" hidden><div class="tvbox" id="tv-${esc(r.ticker).replace(/[^A-Za-z0-9]/g, "_")}" data-sym="${esc(tvSymbol(r))}"></div>
         <div class="ft">Chart by <a href="https://www.tradingview.com/symbols/${esc(tvSymbol(r).replace(":", "-"))}/" target="_blank" rel="noopener">TradingView</a>. US prices are live; London prices may be delayed. Pinch to zoom, drag to scroll.</div></div>
+      <div class="tab" data-pane="tvf" hidden><div class="tvfbox" data-sym="${esc(tvSymbol(r))}"></div>
+        <div class="ft">Statements, ratios and history by <a href="https://www.tradingview.com/symbols/${esc(tvSymbol(r).replace(":", "-"))}/financials-overview/" target="_blank" rel="noopener">TradingView</a>. Use it to check the scanner's fundamentals for yourself. Coverage for some London stocks can be thin.</div></div>
     </div>
   </div>`;
 }
@@ -1192,91 +1297,132 @@ function simulateGoal(start, target, riskPct, perMonth, paths = 1500){
   return {reach5y: reached / paths, median: q(months, 0.5), slow: q(months, 0.8), dd: q(dds, 0.5), badDD: q(dds, 0.9), meanR};
 }
 
+// ONE decision engine. Every possible move (sells, core buys, core top-ups, new swing trades,
+// swing adds) goes into one pool, gets one conviction score, and competes for the same cash
+// under the same limits. Nothing is dropped silently: every candidate ends up funded, partly
+// funded, or "not funded, because…". The verdicts feed the holding cards and the stock list too.
+let PLAN = null;
+function conviction(r, k){
+  const comp = r.composite != null ? (Math.max(-10, Math.min(10, r.composite)) + 10) / 20 : 0.5;
+  const mom = r.m6_pct ?? 0.5;
+  const E = r.evidence || {}, ev = E.trades >= 15 ? (Math.max(-1, Math.min(1, E.avg_r)) + 1) / 2 : 0.5;
+  // core leans on 6-month momentum; swing leans on today's chart + fundamentals
+  const w = (k === "core" || k === "coreadd") ? [0.3, 0.5, 0.2] : [0.5, 0.2, 0.3];
+  let c = 100 * (w[0] * comp + w[1] * mom + w[2] * ev);
+  if (k === "add" || k === "coreadd") c += 5;   // already proving itself in your own account
+  return Math.round(c);
+}
+const CONV_HOW = "Conviction 0–100 = chart and fundamentals (composite), 6-month momentum, and this stock's own tested record. Core leans on momentum, swing on the chart. +5 for adding to a position already in profit.";
+
 function actionPlan(pf, G, gn){
   const E = pf.total, risk = (SET.risk || 1) / 100, mood = (meta.mood || {}).state || "neutral";
   const floor = (LIMITS.floor[mood] ?? 0.15) * E;
-  let cash = pf.cash;
+  const coreShare = (G.core_pct ?? 60) / 100, nCore = pf.core_count || meta.core_count || 4, slot = coreShare * E / nCore;
   const coreH = pf.holdings.filter(h => h.sleeve === "core"), swingH = pf.holdings.filter(h => h.sleeve !== "core");
-  let heat = swingH.reduce((a, h) => a + (h.risk_to_stop || 0), 0);       // the 6% cap is for swing trades
-  const coreShare = (G.core_pct ?? 60) / 100, nCore = pf.core_count || meta.core_count || 4;
+  let cash = pf.cash;
   let coreVal = coreH.reduce((a, h) => a + h.value, 0), swingVal = swingH.reduce((a, h) => a + h.value, 0);
+  let heat = swingH.reduce((a, h) => a + (h.risk_to_stop || 0), 0);
   const core0 = coreVal, swing0 = swingVal;
-  const catW = {}; pf.holdings.forEach(h => catW[h.category] = (catW[h.category] || 0) + h.value);
-  const held = new Set(pf.holdings.map(h => h.ticker)), A = [];
-  const gbpOf = (r, v) => toGBP(r, v);
-  // 1. sells first: they free money and cut risk
+  const catW = {}, valOf = {}; pf.holdings.forEach(h => { catW[h.category] = (catW[h.category] || 0) + h.value; valOf[h.ticker] = h.value; });
+  const held = new Set(pf.holdings.map(h => h.ticker)), A = [], skipped = [], V = {};
+  const rowOf = t => rows.find(x => x.ticker === t);
+
+  // 1. sells: not up for debate, and they free cash for everything else
   pf.holdings.filter(h => h.action === "exit" || h.action === "trim").forEach(h => {
     const part = h.action === "exit" ? 1 : 1 / 3, freed = h.value * part;
-    cash += freed; catW[h.category] -= freed;
+    cash += freed; catW[h.category] -= freed; valOf[h.ticker] -= freed;
     if (h.sleeve === "core") coreVal -= freed; else { heat -= (h.risk_to_stop || 0) * part; swingVal -= freed; }
-    A.push({k: "sell", icon: h.action === "exit" ? "🔴" : "🟡", t: h.ticker,
-      title: `${h.action === "exit" ? "Sell all of" : h.sleeve === "core" ? "Swap out" : "Sell about a third of"} ${h.ticker} (≈${gbp(freed)})${h.sleeve === "core" ? " · core" : ""}`, why: h.headline});
+    const verb = h.action === "exit" ? "Sell all of" : h.sleeve === "core" ? "Swap out" : "Sell about a third of";
+    A.push({k: "sell", icon: h.action === "exit" ? "🔴" : "🟡", t: h.ticker, title: `${verb} ${h.ticker} (≈${gbp(freed)})${h.sleeve === "core" ? " · core" : ""}`, why: esc(h.headline)});
+    V[h.ticker] = {s: "sell", text: `${verb} it (≈${gbp(freed)}): ${h.headline}`};
   });
-  // core: fill empty core slots with the top core candidates, equal shares, never chasing a stretched price
-  const slot = coreShare * E / nCore;
-  if (!gn.pause) (pf.core_targets || []).forEach(t => {
-    if (held.has(t)) return;
-    const r = rows.find(x => x.ticker === t); if (!r) return;
-    const room = coreShare * E - coreVal;
-    let amt = Math.min(slot, room, E * LIMITS.stock, E * LIMITS.cat - (catW[r.category] || 0), cash - floor);
-    if (amt < LIMITS.minTrade) return;
-    const ext = r.sma20 ? r.close / r.sma20 - 1 : 0, lim = ext > 0.10 ? r.sma20 * 1.05 : r.close + 0.5 * r.atr;
-    cash -= amt; coreVal += amt; catW[r.category] = (catW[r.category] || 0) + amt; held.add(t);
-    A.push({k: "core", icon: "🌳", t, title: `Core: buy ≈${gbp(amt)} of ${t}${ext > 0.10 ? `, on a dip to ${px(r, lim)}` : `, up to ${px(r, lim)}`}`,
-      why: `#${r.core_rank} core candidate: up ${Math.round(r.m6_1 * 100)}% over 6 months (excluding the last month), above its 200-day average. A long hold: sells only if the trend breaks, momentum fades or the profit lock triggers.${ext > 0.10 ? " Stretched right now, so wait for the dip." : ""}`});
-  });
+
+  // 2. every buy-type idea, from every layer, in one pool
+  const C = [];
+  // core is opportunistic: only master-list stocks offering a good entry today, one third of a slot at a time
+  const tranche = slot / 3;
+  (pf.core_targets || []).forEach(t => { const r = rowOf(t); if (r && r.core_opp && !held.has(t)) C.push({k: "core", t, r, want: tranche}); });
   coreH.filter(h => h.action === "add").forEach(h => {
-    const r = rows.find(x => x.ticker === h.ticker) || {currency: h.currency};
-    const amt = Math.min(slot - h.value, coreShare * E - coreVal, E * LIMITS.stock - h.value, cash - floor);
-    if (gn.pause || amt < LIMITS.minTrade) return;
-    const lim = r.sma20 ? Math.min(r.sma20 * 1.02, h.close) : h.close;
-    cash -= amt; coreVal += amt;
-    A.push({k: "add", icon: "➕", t: h.ticker, title: `Core: top up ${h.ticker} by ≈${gbp(amt)}, limit ${px(r, lim)}`, why: h.headline});
+    const r = rowOf(h.ticker) || {...h};
+    C.push({k: "coreadd", t: h.ticker, r, h, want: Math.max(0, Math.min(tranche, slot - h.value))});
   });
-  // 2. new positions: today's top picks you don't own, best first, inside every limit
-  const picksNew = rows.filter(r => r.top_pick && !held.has(r.ticker)).sort((a, b) => b.composite - a.composite);
-  const swingRoom = () => (1 - coreShare) * E - swingVal;
-  const sized = r => {
-    const perShare = gbpOf(r, r.close - r.stop), price = gbpOf(r, r.close);
-    let amt = perShare > 0 ? E * risk / perShare * price : 0, cap = "your risk per trade";
-    const lim = [[E * LIMITS.stock, "25% per stock"], [E * LIMITS.cat - (catW[r.category] || 0), "40% per category"],
-      [perShare > 0 ? Math.max(0, E * LIMITS.heat - heat) / perShare * price : 0, "6% total risk"], [cash - floor, "cash kept back"], [swingRoom(), "the swing pot's share"]];
-    lim.forEach(([v, why]) => { if (v < amt) { amt = Math.max(0, v); cap = why; } });
-    return {amt, cap, riskGBP: perShare > 0 ? amt / price * perShare : 0};
-  };
-  const unfunded = [];
-  if (!gn.pause) picksNew.forEach(r => {
-    const s = sized(r), ceil = Math.min(r.close + (meta.ceiling_atr || 0.25) * r.atr, r.buy_below || Infinity);
-    if (s.amt < LIMITS.minTrade) { unfunded.push({r, s}); return; }
-    cash -= s.amt; heat += s.riskGBP; swingVal += s.amt; catW[r.category] = (catW[r.category] || 0) + s.amt;
-    A.push({k: "new", icon: "🆕", t: r.ticker, title: `Swing: buy ≈${gbp(s.amt)} of ${r.ticker}, up to ${px(r, ceil)}`,
-      why: `Top pick (composite ${sgn(r.composite)}). Stop ${px(r, r.stop)}: planned loss ≈${gbp(s.riskGBP)}${s.cap !== "your risk per trade" ? ` (size limited by ${s.cap})` : ""}. Skip it if it opens above ${px(r, ceil)}.`});
+  const coreSet = new Set(C.map(c => c.t));
+  // master-list stocks are core-only: a swing signal on one becomes a core opportunity instead
+  rows.filter(r => r.top_pick && !held.has(r.ticker) && !coreSet.has(r.ticker) && !r.core_target).forEach(r => {
+    const perShare = toGBP(r, r.close - r.stop), price = toGBP(r, r.close);
+    C.push({k: "new", t: r.ticker, r, perShare, price, want: perShare > 0 ? E * risk / perShare * price : 0});
   });
-  // 3. rotation: an unfunded top pick vs your weakest holding that has no action of its own
-  unfunded.forEach(({r}) => {
-    const weak = swingH.filter(h => h.action === "hold" && !h.top_pick && h.composite != null && h.composite <= r.composite - 3
-      && !["🟢 Buy setup", "🟡 Tight-stop trade"].includes(h.signal)).sort((a, b) => a.composite - b.composite)[0];
-    if (!weak || gn.pause) return;
-    weak.action = "rotated";
-    A.push({k: "rotate", icon: "🔄", t: weak.ticker, title: `Consider selling ${weak.ticker} (≈${gbp(weak.value)}) to fund ${r.ticker}`,
-      why: `${weak.ticker} is ${esc(weak.signal)} with composite ${sgn(weak.composite)}; ${r.ticker} is a top pick at ${sgn(r.composite)}. Only worth it if you're not holding ${weak.ticker} for a reason the scanner can't see.`});
+  swingH.filter(h => h.action === "add").forEach(h => {
+    const r = rowOf(h.ticker) || {...h, currency: h.currency};
+    const perShare = toGBP(r, h.close - h.stop), price = toGBP(r, h.close);
+    C.push({k: "add", t: h.ticker, r, h, perShare, price, want: perShare > 0 ? E * risk * 0.5 / perShare * price : 0});
   });
-  // 4. adds: winners the position manager flags, at a pullback price, half a normal size
-  if (!gn.pause) swingH.filter(h => h.action === "add").forEach(h => {
-    const r = rows.find(x => x.ticker === h.ticker) || {currency: h.currency, close: h.close, stop: h.stop};
-    const lim = r.sma20 && r.sma20 > h.close * 0.95 ? Math.min(r.sma20, h.close) : h.close - 0.5 * (h.atr || 0);
-    const perShare = gbpOf(r, h.close - h.stop), price = gbpOf(r, h.close);
-    let amt = perShare > 0 ? E * risk * 0.5 / perShare * price : 0;
-    amt = Math.min(amt, E * LIMITS.stock - h.value, cash - floor, perShare > 0 ? Math.max(0, E * LIMITS.heat - heat) / perShare * price : 0);
-    if (amt < LIMITS.minTrade) return;
-    cash -= amt; heat += amt / price * perShare;
-    A.push({k: "add", icon: "➕", t: h.ticker, title: `Add ≈${gbp(amt)} to ${h.ticker} with a limit order at ${px(r, lim)}`,
-      why: `${h.headline}. Half a normal size, and only on a dip to about its 20-day average: never chase.`});
+  C.forEach(c => c.conv = conviction(c.r, c.k));
+  C.sort((a, b) => b.conv - a.conv);
+
+  // 3. allocate in conviction order, under shared limits; record who took the money
+  const funded = [];
+  const LABEL = {core: "Core: buy", coreadd: "Core: top up", new: "Swing: buy", add: "Swing: add to"};
+  const ICON = {core: "🌳", coreadd: "➕", new: "🆕", add: "➕"};
+  C.forEach(c => {
+    const r = c.r, isCore = c.k === "core" || c.k === "coreadd";
+    if (gn.pause) { skipped.push({c, why: "new buys are paused (account pain threshold)"}); return; }
+    const lim = [[c.want, "its normal size"],
+      [(isCore ? coreShare * E - coreVal : (1 - coreShare) * E + 0.5 * Math.max(0, coreShare * E - coreVal) - swingVal), isCore ? "the core pot is at its ceiling" : "the swing pot is full (half of the unused core room stays free for core dips)"],
+      [cash - floor, "no cash left above the amount kept back"],
+      [E * LIMITS.stock - (valOf[c.t] || 0), "25% per stock"],
+      [E * LIMITS.cat - (catW[r.category] || 0), "40% per category"]];
+    if (!isCore && c.perShare > 0) lim.push([Math.max(0, E * LIMITS.heat - heat) / c.perShare * c.price, "6% total swing risk"]);
+    let amt = Infinity, bind = "";
+    lim.forEach(([v, why]) => { if (v < amt) { amt = Math.max(0, v); bind = why; } });
+    if (amt < LIMITS.minTrade) {
+      const took = funded.filter(f => f.conv >= c.conv).slice(0, 3).map(f => `${f.t} (${f.conv})`);
+      skipped.push({c, why: bind + (took.length && /cash|pot/.test(bind) ? `: the money went to ${took.join(", ")}, which scored higher` : "")});
+      return;
+    }
+    // book it
+    cash -= amt; catW[r.category] = (catW[r.category] || 0) + amt; valOf[c.t] = (valOf[c.t] || 0) + amt;
+    if (isCore) coreVal += amt; else { swingVal += amt; heat += amt / c.price * c.perShare; }
+    funded.push(c);
+    const part = amt < c.want * 0.9 ? ` (partly: limited by ${bind})` : "";
+    let title, why;
+    if (c.k === "core") {
+      const lp = Math.min(r.close + 0.25 * r.atr, r.core_zone_hi ? Math.max(r.core_zone_hi, r.close) : Infinity);
+      title = `${LABEL.core} a first tranche ≈${gbp(amt)} of ${c.t}, up to ${px(r, lp)}`;
+      why = `Opportunity: ${esc(r.core_opp)}. #${r.core_rank} on the master core list (${sgn(Math.round(r.m6_1 * 100))}% over 6 months). Built in thirds: the next tranches come on later dips. Long hold: sells only on a trend break, faded momentum or the profit lock.${part}`;
+    } else if (c.k === "coreadd") {
+      const lp = r.sma20 ? Math.min(r.sma20 * 1.02, c.h.close) : c.h.close;
+      title = `${LABEL.coreadd} ${c.t}: another tranche ≈${gbp(amt)}, limit ${px(r, lp)}`; why = esc(c.h.headline) + ". Built in thirds, one per dip." + part;
+    } else if (c.k === "new") {
+      const ceil = Math.min(r.close + (meta.ceiling_atr || 0.25) * r.atr, r.buy_below || Infinity);
+      title = `${LABEL.new} ≈${gbp(amt)} of ${c.t}, up to ${px(r, ceil)}`;
+      why = `Top pick. Stop ${px(r, r.stop)}: planned loss ≈${gbp(amt / c.price * c.perShare)}. Skip it if it opens above ${px(r, ceil)}.${part}`;
+    } else {
+      const lp = r.sma20 && r.sma20 > c.h.close * 0.95 ? Math.min(r.sma20, c.h.close) : c.h.close - 0.5 * (c.h.atr || 0);
+      title = `${LABEL.add} ${c.t}: ≈${gbp(amt)}, limit ${px(r, lp)}`; why = `${esc(c.h.headline)}. Half a normal size, on a dip only.${part}`;
+    }
+    A.push({k: c.k, icon: ICON[c.k], t: c.t, conv: c.conv, title, why});
+    V[c.t] = {s: "buy", text: `${title.replace(/^(Core|Swing): /, "")} · conviction ${c.conv}${part}`};
+  });
+  const NOUN = {core: "Core buy", coreadd: "Core top-up", new: "Swing buy", add: "Adding"};
+  skipped.forEach(({c, why}) => V[c.t] = V[c.t] || {s: "skip", text: `${NOUN[c.k]} (conviction ${c.conv}) isn't funded today: ${why}.`});
+
+  // 4. rotation: a strong unfunded swing idea vs your weakest swing holding with no job of its own
+  skipped.filter(s => s.c.k === "new" && !gn.pause).forEach(({c}) => {
+    const weak = swingH.filter(h => h.action === "hold" && !h.top_pick && h.composite != null && !V[h.ticker])
+      .map(h => ({h, conv: conviction(rowOf(h.ticker) || h, "add") - 5})).filter(x => x.conv <= c.conv - 15).sort((a, b) => a.conv - b.conv)[0];
+    if (!weak) return;
+    V[weak.h.ticker] = {s: "rotate", text: `Candidate to sell to fund ${c.t} (conviction ${weak.conv} vs ${c.conv}).`};
+    A.push({k: "rotate", icon: "🔄", t: weak.h.ticker, title: `Consider selling ${weak.h.ticker} (≈${gbp(weak.h.value)}) to fund ${c.t}`,
+      why: `${weak.h.ticker} scores ${weak.conv}, ${c.t} scores ${c.conv}. Only if you're not holding ${weak.h.ticker} for a reason the scanner can't see.`});
   });
   if (gn.pause) A.push({k: "pause", icon: "⏸️", title: "New buys paused: account pain threshold hit",
-    why: gn.giveback >= LIMITS.acctGiveback ? `The account has given back ${Math.round(gn.giveback * 100)}% of its best gain. Sells still apply; new buys resume once it recovers half of that.` : `The account is ${Math.round(gn.drawdown * 100)}% below its peak value. Sells still apply.`});
-  if (!A.length) A.push({k: "none", icon: "💤", title: "Nothing to do today", why: "No sells needed and no top pick fits your limits. Doing nothing is often the right call."});
-  return {A, cashAfter: cash, floor, heatAfter: heat, mood, coreVal, swingVal, core0, swing0, coreShare, nCore,
+    why: gn.giveback >= LIMITS.acctGiveback ? `The account has given back ${Math.round(gn.giveback * 100)}% of its best gain. Sells still apply.` : `The account is ${Math.round(gn.drawdown * 100)}% below its peak value. Sells still apply.`});
+  if (!A.length) A.push({k: "none", icon: "💤", title: "Nothing to do today", why: "No sells needed and nothing scored high enough to fund. Doing nothing is often the right call."});
+  // holdings with nothing to do also get one clear line
+  pf.holdings.forEach(h => { if (!V[h.ticker]) V[h.ticker] = {s: "hold", text: h.pain_warning ? h.headline : `Hold. ${h.headline}`}; });
+  PLAN = V;
+  return {A, skipped, V, cashAfter: cash, floor, heatAfter: heat, mood, coreVal, swingVal, core0, swing0, coreShare, nCore,
     coreRisk: coreH.reduce((a, h) => a + (h.risk_to_stop || 0), 0)};
 }
 
@@ -1311,12 +1457,15 @@ function optimiserCard(pf){
       <table class="etable"><tr><th>Risk/trade</th><th>Typical</th><th>Slow case</th><th>Typical dip</th><th>Bad dip (1 in 10)</th><th>Reached in 5y</th></tr>${simRows}</table>
       <div class="ft">More risk gets there faster on average, but the dips grow just as fast. The goal never raises your risk limits: change risk yourself in Trade plan settings if you choose to. Rough model: it covers the swing trades only and assumes future trades look like the tested ones, which isn't guaranteed. Whatever the core pot earns comes on top; it isn't modelled until the fair momentum test is done.</div></details>` : `<p class="ft">The time-to-goal estimate appears after the next research run.</p>`}
     <h4 style="margin-top:14px">Your two pots</h4>
-    <div class="pgrid"><span>🌳 Core (long holds)</span><b>${gbp(plan.core0)} <small>→ ${gbp(plan.coreVal)} after today's plan · target ${Math.round(plan.coreShare * 100)}% ≈ ${gbp(plan.coreShare * pf.total)}, up to ${plan.nCore} stocks</small></b>
-      <span>⚡ Swing trades</span><b>${gbp(plan.swing0)} <small>→ ${gbp(plan.swingVal)} after today's plan · target ${Math.round((1 - plan.coreShare) * 100)}% ≈ ${gbp((1 - plan.coreShare) * pf.total)}</small></b></div>
-    <div class="ft">Core today: ${(pf.holdings.filter(h => h.sleeve === "core").map(h => esc(h.ticker)).join(", ")) || "none yet"}. Top core candidates: ${(pf.core_targets || []).map(esc).join(", ") || "none qualify today"}.
+    <div class="pgrid"><span>🌳 Core (long holds)</span><b>${gbp(plan.core0)} <small>→ ${gbp(plan.coreVal)} after today's plan · ceiling ${Math.round(plan.coreShare * 100)}% ≈ ${gbp(plan.coreShare * pf.total)}, up to ${plan.nCore} stocks, filled only on dips</small></b>
+      <span>⚡ Swing trades</span><b>${gbp(plan.swing0)} <small>→ ${gbp(plan.swingVal)} after today's plan · up to ${Math.round((1 - plan.coreShare) * 100)}% plus any core money not yet used</small></b></div>
+    <div class="ft">Core today: ${(pf.holdings.filter(h => h.sleeve === "core").map(h => esc(h.ticker)).join(", ")) || "none yet"}. Master list: ${(pf.core_targets || []).map(t => { const r = rows.find(x => x.ticker === t); return r && r.core_opp ? `<b>${esc(t)} 🟢</b>` : esc(t); }).join(", ") || "none qualify today"} (🟢 = buying opportunity today; the rest wait for a dip, and the hourly watch alerts you when one enters its buy zone).
       ${(() => { const d = G.core_review ? -daysTo(G.core_review) : 99; return d >= 28 ? `<b>Monthly core review due.</b> Check the "swap out" lines below, then <a href="#" id="g-rev">mark it done</a>.` : `Next core review in about ${28 - d} days.`; })()}</div>
     <h4 style="margin-top:14px">Today's action plan</h4>
-    <ul class="aplan">${plan.A.map(a => `<li><span>${a.icon}</span><span><b>${esc(a.title)}</b><div class="ft">${a.why}</div></span></li>`).join("")}</ul>
+    <ul class="aplan">${plan.A.map(a => `<li><span>${a.icon}</span><span><b>${esc(a.title)}</b>${a.conv != null ? ` <span class="conv">${a.conv}</span>` : ""}<div class="ft">${a.why}</div></span></li>`).join("")}</ul>
+    ${plan.skipped.length ? `<details><summary>Not funded today (${plan.skipped.length})</summary><ul class="aplan">${plan.skipped.map(({c, why}) =>
+      `<li><span>⏭️</span><span><b>${esc(c.t)}</b> <span class="conv">${c.conv}</span> <span class="ft">${{core: "core buy", coreadd: "core top-up", new: "swing buy", add: "swing add"}[c.k]}</span><div class="ft">${esc(why)}</div></span></li>`).join("")}</ul></details>` : ""}
+    <div class="ft">${CONV_HOW} Sells come first; then ideas from every layer compete for the same cash in conviction order.</div>
     <div class="ft">Swing limits: ${SET.risk || 1}% risk per trade · ${LIMITS.heat * 100}% total swing risk · core risk to its stops now ≈${gbp(plan.coreRisk)} · ${LIMITS.stock * 100}% per stock · ${LIMITS.cat * 100}% per category · ${gbp(plan.floor)} cash kept back (market ${esc(plan.mood)}) · new buys pause if the account gives back ${LIMITS.acctGiveback * 100}% of its best gain or drops ${LIMITS.acctDrawdown * 100}% from its peak.
     After these: cash ≈${gbp(plan.cashAfter)}, swing risk if every stop is hit ≈${gbp(plan.heatAfter)} (${(plan.heatAfter / pf.total * 100).toFixed(1)}%).</div>
     <details style="margin-top:10px"><summary>Goal settings and deposits</summary>${setupForm(G)}
@@ -1328,13 +1477,15 @@ function optimiserCard(pf){
       target_pct: parseFloat($("g-pct").value) || 25, per_month: Math.max(1, parseInt($("g-tpm").value) || 4), deposits: G.deposits || [],
       core_pct: Math.min(90, Math.max(0, parseFloat($("g-core").value) || 0)), core_review: G.core_review};
     if (dep > 0) g.deposits.push({date: $("g-depd").value || meta.run_date, amount: dep});
-    saveGoal(g); optimiserCard(pf);
+    saveGoal(g); renderPortfolio(pf);
   };
-  if ($("g-rev")) $("g-rev").onclick = e => { e.preventDefault(); G.core_review = meta.run_date; saveGoal(G); optimiserCard(pf); };
-  $("optimiser").querySelectorAll("[data-del]").forEach(a => a.onclick = e => { e.preventDefault(); G.deposits.splice(+a.dataset.del, 1); saveGoal(G); optimiserCard(pf); });
+  if ($("g-rev")) $("g-rev").onclick = e => { e.preventDefault(); G.core_review = meta.run_date; saveGoal(G); renderPortfolio(pf); };
+  $("optimiser").querySelectorAll("[data-del]").forEach(a => a.onclick = e => { e.preventDefault(); G.deposits.splice(+a.dataset.del, 1); saveGoal(G); renderPortfolio(pf); });
 }
 
 function renderPortfolio(pf){
+  try { const G0 = loadGoal() || {start: Math.round(pf.total), start_date: meta.run_date, target_pct: 25, per_month: 4, deposits: [], core_pct: 60};
+        actionPlan(pf, G0, goalNumbers(pf, G0)); } catch (e) { console.error("plan", e); }
   const g = v => (v < 0 ? "−£" : "£") + Math.abs(Math.round(v)).toLocaleString();
   const pc = (v, d = 1) => `${v >= 0 ? "+" : ""}${(v * 100).toFixed(d)}%`;
   const icon = {exit: ["🔴", "Exit", "s-exit"], trim: ["🟡", "Trim", "s-watch"], add: ["🟢", "Add", "s-buy"], hold: ["⚪", "Hold", "s-none"]};
@@ -1342,8 +1493,9 @@ function renderPortfolio(pf){
   const hs = pf.holdings.map(h => {
     const r = rows.find(x => x.ticker === h.ticker) || {currency: h.ticker.endsWith(".L") ? "GBp" : "USD"};
     return `<div class="pfh-item">
-      <div class="pfh-top"><span class="tk" data-t="${esc(h.ticker)}">${esc(h.ticker)}</span><span class="ft">${h.sleeve === "core" ? "🌳 core" : h.sleeve === "swing" ? "⚡ swing" : ""}</span><span class="pill ${icon[h.action][2]}">${icon[h.action][0]} ${icon[h.action][1]}</span></div>
+      <div class="pfh-top"><span class="tk" data-t="${esc(h.ticker)}">${esc(h.ticker)}</span><span class="ft">${h.sleeve === "core" ? "🌳 core" : h.sleeve === "swing" ? "⚡ swing" : ""}</span>${PLAN && PLAN[h.ticker] && PLAN[h.ticker].s === "skip" ? `<span class="pill s-watch">⏭️ ${icon[h.action][1]}: not today</span>` : PLAN && PLAN[h.ticker] && PLAN[h.ticker].s === "rotate" ? `<span class="pill s-watch">🔄 Rotate?</span>` : `<span class="pill ${icon[h.action][2]}">${icon[h.action][0]} ${icon[h.action][1]}</span>`}</div>
       <div class="qhead" style="font-size:14px;margin:4px 0">${esc(h.headline)}</div>
+      ${PLAN && PLAN[h.ticker] ? `<div class="verdict v-${PLAN[h.ticker].s}">📋 Today's plan: ${esc(PLAN[h.ticker].text)}</div>` : ""}
       <div class="pgrid"><span>Value</span><b>${g(h.value)} <small>(${Math.round(h.weight * 100)}% of portfolio)</small></b>
         <span>Profit/loss</span><b class="${h.pnl >= 0 ? "up" : "dn"}">${g(h.pnl)} <small>(${pc(h.pnl_pct)})</small></b>
         ${h.stop ? `<span>Stop</span><b>${px(r, h.stop)} <small>(${h.stop_kind}, ${h.stop_gap >= 0 ? "already broken" : pc(h.stop_gap) + " away"})</small></b>` : ""}
@@ -1363,6 +1515,7 @@ function renderPortfolio(pf){
     <div id="optimiser"></div>
     <div class="pfh-list">${hs}</div>`;
   safe("optimiser", () => optimiserCard(pf));
+  safe("relist", () => { picks(); list(); });
   $("pf-lock").onclick = e => { e.preventDefault(); try { localStorage.removeItem(PF_KEY); } catch (x) {} lockedView(); };
   $("portfolio").querySelectorAll(".tk[data-t]").forEach(t => t.onclick = () => {
     state.q = t.dataset.t; $("q").value = t.dataset.t; state.cat = ""; $("cat").value = ""; state.sig = ""; chips(); list(true);
@@ -1428,12 +1581,18 @@ function changesSection(){
 }
 
 function coreSection(){
-  const cs = rows.filter(r => r.core_rank).sort((a, b) => a.core_rank - b.core_rank).slice(0, 8);
-  const L = (meta.lab || {}).results || (meta.lab || {}).rows || [];
-  if (!cs.length) { $("coresec").innerHTML = `<div class="nopick">No stock qualifies for the core today (rising over 6 months, above its 200-day average, fundamentals not negative).</div>`; return; }
-  $("coresec").innerHTML = `<div class="ecard"><table class="etable"><tr><th>#</th><th>Stock</th><th class="n">6-month move</th><th class="n">Better than</th><th>Signal</th></tr>
-    ${cs.map(r => `<tr class="${r.core_target ? "me" : ""}" data-t="${esc(r.ticker)}"><td>${r.core_rank}</td><td>${esc(r.ticker)} <span class="ft">${esc(r.category)}</span></td><td class="n">${sgn(Math.round(r.m6_1 * 100))}%</td><td class="n">${Math.round(r.m6_pct * 100)}%</td><td>${esc(r.signal)}</td></tr>`).join("")}</table>
-    <div class="ft">Ranked by 6-month momentum, skipping the last month (the strategy lab's best longer-hold signal). The top ${meta.core_count || 4} (bold) are today's core targets. Core holds are reviewed monthly, not traded daily. Caveat: the lab's result may be flattered because the list only contains today's AI winners; a fairer test with faded names is next.</div></div>`;
+  const cs = rows.filter(r => r.core_rank).sort((a, b) => a.core_rank - b.core_rank);
+  const master = cs.filter(r => r.core_target);
+  if (!master.length) { $("coresec").innerHTML = `<div class="nopick">No stock qualifies for the master core list today (rising over 6 months, above its 200-day average, fundamentals not negative).</div>`; return; }
+  const nOpp = master.filter(r => r.core_opp).length;
+  $("coresec").innerHTML = `<div class="ecard">
+    <p class="etext"><b>${nOpp ? `${nOpp} buying opportunit${nOpp === 1 ? "y" : "ies"} today.` : "No buying opportunity today: the master list is waiting for dips."}</b> Core stocks are bought only on good entries, a third at a time.</p>
+    <table class="etable"><tr><th>#</th><th>Stock</th><th class="n">6 months</th><th class="n">Buy zone</th><th>Today</th></tr>
+    ${master.map(r => `<tr data-t="${esc(r.ticker)}"><td>${r.core_rank}</td><td><b>${esc(r.ticker)}</b><div class="ft">${esc(r.category)}</div></td><td class="n">${sgn(Math.round(r.m6_1 * 100))}%</td>
+      <td class="n">${r.core_zone_lo ? `${px(r, r.core_zone_lo)}–${px(r, r.core_zone_hi)}` : "—"}</td>
+      <td>${r.core_opp ? `🟢 <span class="ft">${esc(r.core_opp.split(/ \(|, | while/)[0])}</span>` : r.core_zone_hi && r.close > r.core_zone_hi ? `<span class="ft">⏳ wait: ${((r.close / r.core_zone_hi - 1) * 100).toFixed(0)}% above the zone</span>` : `<span class="ft">⏳ wait</span>`}</td></tr>`).join("")}</table>
+    ${cs.length > master.length ? `<div class="ft">Next in line: ${cs.filter(r => !r.core_target).slice(0, 5).map(r => esc(r.ticker)).join(", ")}.</div>` : ""}
+    <div class="ft">The master list is the ${master.length} best qualifiers by 6-month momentum (skipping the last month), re-ranked every day. Buy zone = between the 20- and 50-day averages, never under the 200-day. Opportunities: a pullback into the zone, oversold (RSI 40 or lower), or a sharp 5-day dip, all while the long-term uptrend holds and not in earnings week. Untested so far: the fair momentum test will check these entries. Caveat: the list only holds today's AI winners, which may flatter momentum.</div></div>`;
   $("coresec").querySelectorAll("tr[data-t]").forEach(tr => tr.onclick = () => {
     state.q = tr.dataset.t; $("q").value = tr.dataset.t; state.cat = ""; $("cat").value = ""; state.sig = ""; chips(); list(true);
     $("allh").scrollIntoView({behavior: "smooth"});
@@ -1479,6 +1638,7 @@ function list(openFirst){
     d.querySelectorAll(".tab").forEach(t => t.hidden = t.dataset.pane !== b.dataset.tab);
     if (b.dataset.tab === "tv") loadTV(d.querySelector(".tvbox"));
     if (b.dataset.tab === "wk") openWorkings(d);
+    if (b.dataset.tab === "tvf") loadTVFin(d.querySelector(".tvfbox"));
   });
   if (openFirst && rs.length === 1) $("list").querySelector(".item").classList.add("open");
 }

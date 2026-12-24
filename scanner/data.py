@@ -21,7 +21,7 @@ BENCHMARKS = {"US": "QQQ", "UK": "^FTMC"}  # Nasdaq-100 ETF, FTSE 250 index
 FUNDAMENTALS_MAX_AGE_DAYS = 6
 MIN_DAYS = 40  # recent listings (e.g. IPOs this year) are scored once they have ~2 months of prices
 CACHE_PATH = Path("data/fundamentals_cache.json")
-CACHE_VERSION = 2  # bump when new fields are added, so the cache refreshes once
+CACHE_VERSION = 3  # bump when new fields are added, so the cache refreshes once
 
 # Business profile shown on the Fundamentals tab (not part of the score)
 PROFILE_NUMBERS = [
@@ -215,15 +215,39 @@ def fetch_fundamentals(ticker: str, quiet: bool = False) -> dict:
                     return qis.loc[n]
             return None
         rev_l, op_l, net_l = line("Total Revenue", "Operating Revenue"), line("Operating Income"), line("Net Income")
+        gp_l, eps_l = line("Gross Profit"), line("Diluted EPS", "Basic EPS")
         quarters = []
-        for col in sorted(qis.columns)[-6:]:
-            q = {"q": pd.Timestamp(col).strftime("%b %y"),
+        for col in sorted(qis.columns)[-8:]:
+            q = {"q": pd.Timestamp(col).strftime("%b %y"), "d": pd.Timestamp(col).date().isoformat(),
                  "rev": _plain(rev_l[col]) if rev_l is not None else None,
                  "op": _plain(op_l[col]) if op_l is not None else None,
-                 "net": _plain(net_l[col]) if net_l is not None else None}
+                 "net": _plain(net_l[col]) if net_l is not None else None,
+                 "gp": _plain(gp_l[col]) if gp_l is not None else None,
+                 "eps": _plain(eps_l[col]) if eps_l is not None else None}
             if q["rev"]:
                 quarters.append(q)
         f["quarters"] = quarters
+
+    # up to 4 years of annual results, for the long-term trajectory
+    ais, acf = _safe(lambda: t.income_stmt), _safe(lambda: t.cashflow)
+    if isinstance(ais, pd.DataFrame) and not ais.empty:
+        def aline(df, *names):
+            if not isinstance(df, pd.DataFrame):
+                return None
+            for n in names:
+                if n in df.index:
+                    return df.loc[n]
+            return None
+        a_rev, a_op, a_net = aline(ais, "Total Revenue", "Operating Revenue"), aline(ais, "Operating Income"), aline(ais, "Net Income")
+        a_gp, a_eps, a_fcf = aline(ais, "Gross Profit"), aline(ais, "Diluted EPS", "Basic EPS"), aline(acf, "Free Cash Flow")
+        years = []
+        for col in sorted(ais.columns)[-4:]:
+            g = lambda l: _plain(l[col]) if l is not None and col in l.index else None
+            y = {"y": pd.Timestamp(col).strftime("%Y"), "rev": g(a_rev), "op": g(a_op), "net": g(a_net),
+                 "gp": g(a_gp), "eps": g(a_eps), "fcf": g(a_fcf)}
+            if y["rev"]:
+                years.append(y)
+        f["years"] = years
 
     f["v"] = CACHE_VERSION
     cal = _safe(lambda: t.calendar, {})

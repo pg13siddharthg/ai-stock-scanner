@@ -58,6 +58,26 @@ def prune_csv(path: str, allowed: set) -> None:
             d[d["ticker"].isin(allowed)].to_csv(p, index=False)
 
 
+def analyst_trajectory(points: int = 13) -> dict:
+    """The weekly fundamentals snapshots, per stock: how the analysts' view has moved over time."""
+    path = Path("data/fundamentals_history.csv")
+    if not path.exists():
+        return {}
+    try:
+        h = pd.read_csv(path)
+    except Exception:
+        return {}
+    keep = ["targetMeanPrice", "eps_growth_next_year", "recommendationMean", "forwardPE"]
+    h = h[["date", "ticker"] + [k for k in keep if k in h.columns]].dropna(subset=["date"])
+    h["date"] = h["date"].astype(str).str[:10]
+    out = {}
+    for t, g in h.groupby("ticker"):
+        g = g.drop_duplicates("date", keep="last").sort_values("date").tail(points)
+        out[t] = [{k: (None if pd.isna(v) else (round(float(v), 4) if k != "date" else v)) for k, v in r.items() if k != "ticker"}
+                  for r in g.to_dict("records")]
+    return out
+
+
 def run(args) -> pd.DataFrame:
     universe = load_universe(args.universe)
 
@@ -165,6 +185,7 @@ def run(args) -> pd.DataFrame:
     fx_gbpusd = round(float(fx.dropna().iloc[-1]), 4) if fx is not None and len(fx.dropna()) else 1.27
     log.info("Market mood: %s (%+d)", mood["state"], mood["score"])
 
+    fund_hist = analyst_trajectory()
     core_count = int(os.environ.get("CORE_COUNT") or sleeve_core.DEFAULT_COUNT)
     rows, skipped = [], [t for t in tickers if t not in prices and t not in extras]
     for _, u in universe.iterrows():
@@ -200,7 +221,8 @@ def run(args) -> pd.DataFrame:
             "sma50": None if pd.isna(last["sma50"]) else round(float(last["sma50"]), 2),
             "sma200": None if pd.isna(last["sma200"]) else round(float(last["sma200"]), 2),
             "rel_vol": None if pd.isna(last["rel_vol"]) else round(float(last["rel_vol"]), 2),
-            "profile": f.get("profile") or {}, "quarters": f.get("quarters") or [],
+            "profile": f.get("profile") or {}, "quarters": f.get("quarters") or [], "years": f.get("years") or [],
+            "fund_hist": fund_hist.get(t, []),
             "fund_fetched": f.get("fetched", ""),
             "stop": round(stop, 2), "stop_pct": round((stop / close - 1) * 100, 1),
             "tech_reason": technical.describe(last),
@@ -333,7 +355,9 @@ def parse_holdings(raw: str) -> dict:
 def write_latest(df: pd.DataFrame, mood: dict, today: date, qqq_close: float | None) -> None:
     """What the hourly watch needs: each stock's last close, stop, 20-day average and signal."""
     stocks = {r.ticker: {"close": r.close, "stop": r.stop, "sma20": r.sma20, "signal": r.signal,
-                         "top_pick": bool(r.top_pick), "currency": r.currency}
+                         "top_pick": bool(r.top_pick), "currency": r.currency,
+                         **({"zone": [r.core_zone_lo, r.core_zone_hi]} if getattr(r, "core_target", False)
+                            and getattr(r, "core_zone_lo", None) else {})}
               for r in df.itertuples()}
     Path("data").mkdir(exist_ok=True)
     Path("data/latest.json").write_text(json.dumps(

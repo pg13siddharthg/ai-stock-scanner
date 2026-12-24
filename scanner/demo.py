@@ -76,9 +76,18 @@ def get_fundamentals(tickers: list[str]) -> dict[str, dict]:
         }
         q_rev = rev / 4
         f["quarters"] = []
-        for i, q in enumerate(["Jun 25", "Sep 25", "Dec 25", "Mar 26", "Jun 26", "Sep 26"]):
-            r_ = q_rev * (1 + g) ** ((i - 5) / 4)
-            f["quarters"].append({"q": q, "rev": r_, "op": r_ * float(rng.uniform(0.05, 0.35)), "net": r_ * 0.15})
+        gm, om = float(rng.uniform(0.4, 0.75)), float(rng.uniform(0.05, 0.3))
+        for i, q in enumerate(["Dec 24", "Mar 25", "Jun 25", "Sep 25", "Dec 25", "Mar 26", "Jun 26", "Sep 26"]):
+            r_ = q_rev * (1 + g) ** ((i - 7) / 4) * float(rng.uniform(0.95, 1.05))
+            om_i = om + (i - 4) * float(rng.normal(0.004, 0.004))
+            f["quarters"].append({"q": q, "rev": r_, "op": r_ * om_i, "net": r_ * om_i * 0.8, "gp": r_ * gm,
+                                  "eps": round(r_ * om_i * 0.8 / 2.5e8, 2)})
+        f["years"] = []
+        for i, y in enumerate(["2022", "2023", "2024", "2025"]):
+            r_ = rev * (1 + g) ** (i - 3)
+            f["years"].append({"y": y, "rev": r_, "gp": r_ * gm, "op": r_ * (om - (3 - i) * 0.02),
+                               "net": r_ * (om - (3 - i) * 0.02) * 0.8, "eps": round(r_ * om * 0.8 / 1e9, 2),
+                               "fcf": r_ * (om - 0.03)})
         if rng.random() < 0.12:
             f["next_earnings"] = (date.today() + timedelta(days=int(rng.integers(1, 7)))).isoformat()
         out[t] = f
