@@ -33,11 +33,7 @@
 "sma20": 187.02,
 "signal": "\ud83d\udfe1 Watch",
 "top_pick": false,
-"currency": "USD",
-"zone": [
-176.97,
-188.89
-]
+"currency": "USD"
 },
 "SMCI": {
 "close": 27.68,
@@ -65,7 +61,7 @@
 },
 "ANET": {
 "close": 234.54,
-"stop": 218.38,
+"stop": 218.39,
 "sma20": 202.96,
 "signal": "\ud83d\udfe1 Watch",
 "top_pick": false,
@@ -117,11 +113,7 @@
 "sma20": 3228.25,
 "signal": "\ud83d\udfe1 Tight-stop trade",
 "top_pick": false,
-"currency": "GBp",
-"zone": [
-3024.48,
-3260.53
-]
+"currency": "GBp"
 },
 "ZS": {
 "close": 289.42,
@@ -129,11 +121,7 @@
 "sma20": 272.62,
 "signal": "\ud83d\udfe1 Tight-stop trade",
 "top_pick": false,
-"currency": "USD",
-"zone": [
-235.36,
-275.35
-]
+"currency": "USD"
 },
 "DPLM.L": {
 "close": 7490.0,
@@ -153,7 +141,7 @@
 },
 "SNOW": {
 "close": 298.45,
-"stop": 276.88,
+"stop": 276.89,
 "sma20": 288.2,
 "signal": "\ud83d\udfe1 Watch",
 "top_pick": false,
@@ -213,11 +201,7 @@
 "sma20": 10599.25,
 "signal": "\ud83d\udfe1 Tight-stop trade",
 "top_pick": false,
-"currency": "GBp",
-"zone": [
-9737.83,
-10705.24
-]
+"currency": "GBp"
 },
 "EXPN.L": {
 "close": 3236.0,
@@ -241,11 +225,7 @@
 "sma20": 1107.38,
 "signal": "\ud83d\udfe1 Tight-stop trade",
 "top_pick": false,
-"currency": "GBp",
-"zone": [
-1085.23,
-1164.1
-]
+"currency": "GBp"
 },
 "META": {
 "close": 736.89,
@@ -289,7 +269,7 @@
 },
 "ARM": {
 "close": 184.79,
-"stop": 166.15,
+"stop": 166.16,
 "sma20": 171.92,
 "signal": "\ud83d\udfe1 Watch",
 "top_pick": false,
@@ -329,7 +309,7 @@
 },
 "TSLA": {
 "close": 393.52,
-"stop": 369.01,
+"stop": 369.0,
 "sma20": 385.5,
 "signal": "\ud83d\udfe1 Watch",
 "top_pick": false,
@@ -353,7 +333,7 @@
 },
 "SNDK": {
 "close": 87.46,
-"stop": 73.9,
+"stop": 73.91,
 "sma20": 90.49,
 "signal": "\ud83d\udfe1 Watch",
 "top_pick": false,
@@ -397,11 +377,7 @@
 "sma20": 1156.3,
 "signal": "\u26aa No action",
 "top_pick": false,
-"currency": "GBp",
-"zone": [
-1133.17,
-1167.89
-]
+"currency": "GBp"
 },
 "GOOGL": {
 "close": 292.91,
@@ -433,11 +409,7 @@
 "sma20": 456.63,
 "signal": "\ud83d\udfe1 Watch",
 "top_pick": false,
-"currency": "USD",
-"zone": [
-449.08,
-500.1
-]
+"currency": "USD"
 },
 "AMAT": {
 "close": 297.52,
@@ -501,11 +473,7 @@
 "sma20": 297.25,
 "signal": "\u26aa No action",
 "top_pick": false,
-"currency": "GBp",
-"zone": [
-291.31,
-318.1
-]
+"currency": "GBp"
 },
 "CRM": {
 "close": 156.67,
