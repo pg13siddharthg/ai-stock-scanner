@@ -269,7 +269,7 @@
 },
 "ARM": {
 "close": 184.79,
-"stop": 166.16,
+"stop": 166.15,
 "sma20": 171.92,
 "signal": "\ud83d\udfe1 Watch",
 "top_pick": false,
@@ -309,7 +309,7 @@
 },
 "TSLA": {
 "close": 393.52,
-"stop": 369.0,
+"stop": 369.01,
 "sma20": 385.5,
 "signal": "\ud83d\udfe1 Watch",
 "top_pick": false,
@@ -333,7 +333,7 @@
 },
 "SNDK": {
 "close": 87.46,
-"stop": 73.91,
+"stop": 73.9,
 "sma20": 90.49,
 "signal": "\ud83d\udfe1 Watch",
 "top_pick": false,
