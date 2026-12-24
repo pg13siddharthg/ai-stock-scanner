@@ -187,30 +187,14 @@ Privacy and security:
 - Turn on two-factor sign-in for GitHub. Anyone who controls your GitHub account could read the secrets
   by changing the workflow; with a read-only key they still couldn't trade.
 
-### Portfolio optimiser (inside My portfolio)
-After you unlock My portfolio:
-- **Goal:** +25% on all the money you've put in, by default. Open "Goal settings" to set the start value and date, and record each top-up as a deposit so it isn't counted as profit. It's saved on your device only.
-- **Time to goal:** a rough simulation using the realistic test's spread of results. A table shows how more risk per trade changes both the time and the dips. The goal never raises your risk limits.
-- **Today's action plan:** sells first, then new top picks sized to your risk, then adds on dips, and a "sell X to fund Y" suggestion when cash is short. Limits: your risk per trade (Trade plan settings), 6% total risk, 25% per stock, 40% per category, and some cash kept back depending on the market mood.
-- **Pain threshold:** once a position's best gain reaches 1R, it warns when 15% of that gain has been given back and sells at 20%. On small gains it always allows at least one normal day's move, and it never sells below the buy price. The hourly watch alerts you when the lock breaks. For the whole account, new buys pause if it gives back 20% of its best gain or drops 10% from its peak.
+### Your plan: three simple rules (inside My portfolio)
+The research showed that picking AI stocks added little over owning the sector broadly, and that the real risk is how much of the pot is in AI at once. So the plan is deliberately simple:
 
-### Core + swing
-The portfolio has two pots:
-- **🌳 Core (up to 60%)**: long holds from the **master core list**. That's the 8 best qualifiers by 6-month momentum (skipping the last month), re-ranked every day. To qualify, a stock must be up over 6 months, above its 200-day average, and have fundamentals that aren't negative.
-  - **Opportunistic buying.** A master-list stock is bought only when it offers a good entry, a third of its share at a time:
-    - a pullback into its buy zone (between its 20- and 50-day averages)
-    - oversold (RSI 40 or lower)
-    - a sharp 5-day dip
-    - or it passes every swing check that day
+1. **Core: one ETF.** By default this is the VanEck Semiconductor UCITS ETF (SMGB, in pounds on the London Stock Exchange, ISA-eligible). It's bought straight away, held for the long term, and topped up or trimmed back to its share (default 25% of the pot) at the monthly review. There are no dip rules and no stop. If it falls 20% from its best since you bought, you get a pain warning, not a sell signal. To use another fund, set the optional secret `CORE_ETF` to its Yahoo ticker and add it to the daily workflow's env.
+2. **One cap on all AI money: 40% of the pot by default.** This covers core and swing together, with the rest in cash. If you're over the cap, the plan stops new buys. A stress line shows what a 40% fall in AI stocks would cost the pot.
+3. **Swing: the scanner's top picks.** Each trade risks a fixed share of the pot (Trade plan settings, default 1%), inside a swing budget of cap minus core share (default 15%). Swing buys pause automatically if the paper record averages 0R or worse after 30 finished trades.
 
-    All of these only count while it stays above its 200-day average, and never in earnings week. The hourly watch alerts you when a master-list stock dips into its buy zone.
-  - **The 60% is a ceiling, not a target.** The pot grows as opportunities come. Swing trades can borrow half of the unused core room.
-  - **Selling.** Core holds sell if the trend breaks (a close 3% under the 200-day average), fundamentals turn negative, or the profit lock triggers. The lock arms at +15% and sells after 20% of the best gain is given back, but always allows about 3 normal days' moves. Faded momentum gets swapped out at the monthly review.
-- **⚡ Swing**: short trades with the existing rules, sized by your risk per trade and capped at 6% total swing risk. Master-list stocks are always handled as core.
-
-**One decision engine.** Sells come first. Then every buy idea (core tranches, core top-ups, swing buys, swing adds) gets one conviction score from 0 to 100 and competes for the same cash under the same limits. Ideas that don't get money are listed with the reason, and the holding cards and stock list show the same verdict.
-
-Which holdings count as core is decided automatically and remembered inside the encrypted file. To choose them yourself, add an optional secret `CORE_TICKERS` (e.g. `NVDA,TSM`). `CORE_COUNT` changes the number of core slots (default 4).
+The order each day: sells first, then the core, then swing buys and adds within the limits. Anything that doesn't fit is listed under "Not funded today" with the reason. The goal, cap, core share and deposits live under "Settings and deposits", saved on your device only.
 
 ### Fundamental trends
 The Fundamentals tab now shows a **Trajectory** section:
@@ -245,6 +229,9 @@ From the first daily scan after this update, three core rules are followed forwa
 - equal weight
 
 Records are kept in `data/core_paper.csv`. This is the clean test the backtests can no longer give.
+
+### Redesign preview
+Every scan also writes `…/ai-stock-scanner/preview.html`. It has the same data and calculations in a new layout, with five sections (Today, Explore, Portfolio, Lab, Settings), a tab bar on phones and a side panel on desktop. Your normal dashboard (`index.html`) is unchanged until you decide to switch. `PARITY.md` lists every feature and where it lives in the preview.
 
 ## Everyday use
 
