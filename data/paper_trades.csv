@@ -2,3 +2,4 @@ id,signal_date,ticker,market,signal_close,atr,ceiling,stop,target,stop_mult,targ
 2026-12-24_CRWD,2026-12-24,CRWD,US,253.46,14.68,257.13,231.44,,1.5,,10,False,pending,,,,,,,,
 2026-12-24_SPCX,2026-12-24,SPCX,US,150.35,7.21,152.1525,139.54,,1.5,,10,False,pending,,,,,,,,
 2026-12-24_WDC,2026-12-24,WDC,US,351.5,24.75,357.6875,314.38,,1.5,,10,False,pending,,,,,,,,
+2026-12-24_AMD,2026-12-24,AMD,US,487.62,35.0,496.37,435.13,,1.5,,10,False,pending,,,,,,,,
