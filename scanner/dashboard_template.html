@@ -129,6 +129,8 @@ footer{margin-top:30px;color:var(--muted);font-size:12.5px;line-height:1.6}
 .tvfbox{min-height:560px}
 .hscroll{overflow-x:auto;-webkit-overflow-scrolling:touch}
 .tabs{flex-wrap:wrap}
+details.lab{border:1px solid var(--line);border-radius:12px;padding:4px 12px;margin:8px 0;background:var(--card)}
+details.lab>summary{cursor:pointer;font-weight:600;padding:8px 0}
 .note{background:var(--amber-bg);color:var(--amber);padding:6px 10px;border-radius:8px;font-size:13px;margin-bottom:10px}
 .checks{list-style:none;margin:0 0 16px;padding:0;font-size:13.5px}
 .checks li{display:grid;grid-template-columns:22px 1fr auto;gap:6px;padding:4px 0;border-bottom:1px solid var(--line)}
@@ -230,7 +232,7 @@ svg.qbars{width:100%;height:120px;display:block}
   <h2>⭐ Top picks today</h2>
   <div id="picks"></div>
 
-  <h2>🌳 Master core list (long holds)</h2>
+  <h2>🌳 Core ETF</h2>
   <div id="coresec"></div>
 
   <h2>Signals today</h2>
@@ -239,14 +241,12 @@ svg.qbars{width:100%;height:120px;display:block}
   <h2>Best in each category</h2>
   <div class="best" id="best"></div>
 
-  <h2>🧪 Strategy lab</h2>
-  <div id="labsec"></div>
-
-  <h2>🗣️ Your calls vs the scanner</h2>
-  <div id="mycalls"></div>
-
-  <h2>🧠 Learning engine</h2>
-  <div class="engine" id="engine"></div>
+  <h2>🔬 Lab</h2>
+  <p class="ft" style="margin-top:-6px">How the scanner checks itself. Nothing here changes today's actions.</p>
+  <details class="lab"><summary>🗣️ Your calls vs the scanner</summary><div id="mycalls"></div></details>
+  <details class="lab"><summary>🧠 Learning engine, paper trades and tests</summary><div class="engine" id="engine"></div></details>
+  <details class="lab"><summary>🧪 Strategy lab (older momentum research)</summary><div id="labsec"></div>
+    <p class="ft">The fuller, fairer test is <a href="momentum-test.html">here</a>.</p></details>
 
   <h2 id="allh">All stocks</h2>
   <div class="controls">
@@ -378,7 +378,7 @@ function money(x, cur){
   return `${neg}${s}${v.toFixed(v >= 100 ? 0 : 1)}${u}`;
 }
 const nf = v => Number(v).toLocaleString("en-GB", {maximumFractionDigits: 2});
-const px = (r, v) => v == null ? "—" : r.currency === "GBp" ? `${nf(v)}p` : `$${nf(v)}`;
+const px = (r, v) => v == null ? "—" : r.currency === "GBp" ? `${nf(v)}p` : r.currency === "GBP" ? `£${nf(v)}` : `$${nf(v)}`;
 const mark = ok => ok === true ? `<span class="ok">✓</span>` : ok === false ? `<span class="no">✗</span>` : `<span class="na">–</span>`;
 
 function metric(label, value, peer){
@@ -1151,7 +1151,7 @@ function saveSettings(s){ try { localStorage.setItem(SETTINGS_KEY, JSON.stringif
 let SET = loadSettings();
 let LIVE = null, LIVE_T = "";
 
-const toGBP = (r, v) => r.currency === "GBp" ? v / 100 : v / (meta.fx_gbpusd || 1.27);
+const toGBP = (r, v) => r.currency === "GBp" ? v / 100 : r.currency === "GBP" ? v : v / (meta.fx_gbpusd || 1.27);
 const gbp = v => "£" + Math.round(v).toLocaleString();
 
 // where the price is now versus the plan: uses the hourly live price when there is one
@@ -1255,245 +1255,160 @@ async function tryUnlock(pass, remember){
     renderPortfolio(pf); return true;
   } catch (e) { lockedView("That passphrase didn't work."); return false; }
 }
-// ---------- portfolio optimiser: a goal, fixed risk limits, and a daily action plan ----------
+// ---------- your plan: three simple rules ----------
+// 1. Core: one broad ETF, bought straight away, back to its share at the monthly review.
+// 2. One cap on all AI money (core + swing). The rest stays in cash.
+// 3. Swing: the scanner's top picks, a fixed risk per trade, inside a small budget.
 // Runs only in your browser after you unlock: your goal and amounts never leave this device.
 const GOAL_KEY = "aiscan-goal";
 const loadGoal = () => { try { return JSON.parse(localStorage.getItem(GOAL_KEY)) || null; } catch (e) { return null; } };
 const saveGoal = g => { try { localStorage.setItem(GOAL_KEY, JSON.stringify(g)); } catch (e) {} };
-const LIMITS = {heat: 0.06, stock: 0.25, cat: 0.40, minTrade: 50, floor: {"risk-on": 0.05, neutral: 0.15, "risk-off": 0.40},
-  acctGiveback: 0.20, acctDrawdown: 0.10};
+const MIN_TRADE = 50, STRESS = 0.40;
+const defGoal = pf => ({start: Math.round(pf.total), start_date: meta.run_date, target_pct: 25, deposits: [], cap_pct: 40, core_pct: 25});
 
 function goalNumbers(pf, G){
   const deposits = (G.deposits || []).filter(d => d.date > G.start_date).reduce((a, d) => a + d.amount, 0);
-  const gain = pf.total - G.start - deposits, target = (G.start + deposits) * G.target_pct / 100;   // goal is on all money put in
-  // account pain: from the private daily history, how much of the best gain has been given back?
-  const hist = (pf.history || []).filter(d => d.date >= G.start_date).map(d => ({date: d.date,
-    gain: d.total - G.start - (G.deposits || []).filter(x => x.date > G.start_date && x.date <= d.date).reduce((a, x) => a + x.amount, 0),
-    total: d.total}));
-  const peakGain = Math.max(0, ...hist.map(h => h.gain), gain), peakTotal = Math.max(pf.total, ...hist.map(h => h.total));
-  const giveback = peakGain > (G.start + deposits) * 0.03 ? (peakGain - gain) / peakGain : 0;   // only once the gain is meaningful (3%+)
-  const drawdown = 1 - pf.total / peakTotal;
-  const pause = giveback >= LIMITS.acctGiveback || drawdown >= LIMITS.acctDrawdown;
-  return {deposits, gain, target, progress: target > 0 ? gain / target : 0, hist, peakGain, giveback, drawdown, pause};
+  const gain = pf.total - G.start - deposits, target = (G.start + deposits) * G.target_pct / 100;
+  const peak = Math.max(pf.total, ...(pf.history || []).filter(d => d.date >= G.start_date).map(d => d.total));
+  return {deposits, gain, target, progress: target > 0 ? gain / target : 0, drawdown: 1 - pf.total / peak};
 }
 
-// Rough simulation: each trade risks a fixed % of the account and earns an R drawn from the
-// realistic test's spread of results. How long until the goal, and how deep the dips along the way?
-function simulateGoal(start, target, riskPct, perMonth, paths = 1500){
-  const Q = (meta.plan_test || {}).r_quantiles || [];
-  if (Q.length < 10) return null;
-  const draw = () => { const i = Math.random() * (Q.length - 1), j = Math.floor(i); return Q[j] + (Q[j + 1] - Q[j]) * (i - j); };
-  const months = [], dds = []; let reached = 0;
-  for (let p = 0; p < paths; p++) {
-    let e = start, peak = start, dd = 0, m = 0;
-    for (; m < 60 && e < start + target; m++)
-      for (let t = 0; t < perMonth; t++) { e += e * riskPct / 100 * draw(); peak = Math.max(peak, e); dd = Math.max(dd, 1 - e / peak); }
-    if (e >= start + target) { reached++; months.push(m); }
-    dds.push(dd);
-  }
-  months.sort((a, b) => a - b); dds.sort((a, b) => a - b);
-  const q = (a, x) => a.length ? a[Math.min(a.length - 1, Math.floor(a.length * x))] : null;
-  const meanR = Q.reduce((a, b) => a + b, 0) / Q.length;
-  return {reach5y: reached / paths, median: q(months, 0.5), slow: q(months, 0.8), dd: q(dds, 0.5), badDD: q(dds, 0.9), meanR};
-}
-
-// ONE decision engine. Every possible move (sells, core buys, core top-ups, new swing trades,
-// swing adds) goes into one pool, gets one conviction score, and competes for the same cash
-// under the same limits. Nothing is dropped silently: every candidate ends up funded, partly
-// funded, or "not funded, because…". The verdicts feed the holding cards and the stock list too.
 let PLAN = null;
-function conviction(r, k){
-  const comp = r.composite != null ? (Math.max(-10, Math.min(10, r.composite)) + 10) / 20 : 0.5;
-  const mom = r.m6_pct ?? 0.5;
-  const E = r.evidence || {}, ev = E.trades >= 15 ? (Math.max(-1, Math.min(1, E.avg_r)) + 1) / 2 : 0.5;
-  // core leans on 6-month momentum; swing leans on today's chart + fundamentals
-  const w = (k === "core" || k === "coreadd") ? [0.3, 0.5, 0.2] : [0.5, 0.2, 0.3];
-  let c = 100 * (w[0] * comp + w[1] * mom + w[2] * ev);
-  if (k === "add" || k === "coreadd") c += 5;   // already proving itself in your own account
-  return Math.round(c);
-}
-const CONV_HOW = "Conviction 0–100 = chart and fundamentals (composite), 6-month momentum, and this stock's own tested record. Core leans on momentum, swing on the chart. +5 for adding to a position already in profit.";
-
-function actionPlan(pf, G, gn){
-  const E = pf.total, risk = (SET.risk || 1) / 100, mood = (meta.mood || {}).state || "neutral";
-  const floor = (LIMITS.floor[mood] ?? 0.15) * E;
-  const coreShare = (G.core_pct ?? 60) / 100, nCore = pf.core_count || meta.core_count || 4, slot = coreShare * E / nCore;
+function actionPlan(pf, G){
+  const E = pf.total, cap = (G.cap_pct ?? 40) / 100, coreT = Math.min(cap, (G.core_pct ?? 25) / 100), swingB = Math.max(0, cap - coreT);
+  const risk = (SET.risk || 1) / 100, ETF = meta.core_etf || {}, er = {currency: "GBP", ticker: ETF.ticker};
   const coreH = pf.holdings.filter(h => h.sleeve === "core"), swingH = pf.holdings.filter(h => h.sleeve !== "core");
-  let cash = pf.cash;
-  let coreVal = coreH.reduce((a, h) => a + h.value, 0), swingVal = swingH.reduce((a, h) => a + h.value, 0);
-  let heat = swingH.reduce((a, h) => a + (h.risk_to_stop || 0), 0);
-  const core0 = coreVal, swing0 = swingVal;
-  const catW = {}, valOf = {}; pf.holdings.forEach(h => { catW[h.category] = (catW[h.category] || 0) + h.value; valOf[h.ticker] = h.value; });
-  const held = new Set(pf.holdings.map(h => h.ticker)), A = [], skipped = [], V = {};
-  const rowOf = t => rows.find(x => x.ticker === t);
-
-  // 1. sells: not up for debate, and they free cash for everything else
-  pf.holdings.filter(h => h.action === "exit" || h.action === "trim").forEach(h => {
+  let cash = pf.cash, coreV = coreH.reduce((a, h) => a + h.value, 0), swingV = swingH.reduce((a, h) => a + h.value, 0);
+  const core0 = coreV, swing0 = swingV, A = [], skipped = [], V = {}, held = new Set(pf.holdings.map(h => h.ticker));
+  const roomCap = () => cap * E - coreV - swingV;
+  // 1. sells first (swing exits and trims from the position manager)
+  swingH.filter(h => h.action === "exit" || h.action === "trim").forEach(h => {
     const part = h.action === "exit" ? 1 : 1 / 3, freed = h.value * part;
-    cash += freed; catW[h.category] -= freed; valOf[h.ticker] -= freed;
-    if (h.sleeve === "core") coreVal -= freed; else { heat -= (h.risk_to_stop || 0) * part; swingVal -= freed; }
-    const verb = h.action === "exit" ? "Sell all of" : h.sleeve === "core" ? "Swap out" : "Sell about a third of";
-    A.push({k: "sell", icon: h.action === "exit" ? "🔴" : "🟡", t: h.ticker, title: `${verb} ${h.ticker} (≈${gbp(freed)})${h.sleeve === "core" ? " · core" : ""}`, why: esc(h.headline)});
+    cash += freed; swingV -= freed;
+    const verb = h.action === "exit" ? "Sell all of" : "Sell about a third of";
+    A.push({icon: h.action === "exit" ? "🔴" : "🟡", title: `${verb} ${h.ticker} (≈${gbp(freed)})`, why: esc(h.headline)});
     V[h.ticker] = {s: "sell", text: `${verb} it (≈${gbp(freed)}): ${h.headline}`};
   });
-
-  // 2. every buy-type idea, from every layer, in one pool
-  const C = [];
-  // core is opportunistic: only master-list stocks offering a good entry today, one third of a slot at a time
-  const tranche = slot / 3;
-  (pf.core_targets || []).forEach(t => { const r = rowOf(t); if (r && r.core_opp && !held.has(t)) C.push({k: "core", t, r, want: tranche}); });
-  coreH.filter(h => h.action === "add").forEach(h => {
-    const r = rowOf(h.ticker) || {...h};
-    C.push({k: "coreadd", t: h.ticker, r, h, want: Math.max(0, Math.min(tranche, slot - h.value))});
-  });
-  const coreSet = new Set(C.map(c => c.t));
-  // master-list stocks are core-only: a swing signal on one becomes a core opportunity instead
-  rows.filter(r => r.top_pick && !held.has(r.ticker) && !coreSet.has(r.ticker) && !r.core_target).forEach(r => {
-    const perShare = toGBP(r, r.close - r.stop), price = toGBP(r, r.close);
-    C.push({k: "new", t: r.ticker, r, perShare, price, want: perShare > 0 ? E * risk / perShare * price : 0});
-  });
-  swingH.filter(h => h.action === "add").forEach(h => {
-    const r = rowOf(h.ticker) || {...h, currency: h.currency};
-    const perShare = toGBP(r, h.close - h.stop), price = toGBP(r, h.close);
-    C.push({k: "add", t: h.ticker, r, h, perShare, price, want: perShare > 0 ? E * risk * 0.5 / perShare * price : 0});
-  });
-  C.forEach(c => c.conv = conviction(c.r, c.k));
-  C.sort((a, b) => b.conv - a.conv);
-
-  // 3. allocate in conviction order, under shared limits; record who took the money
-  const funded = [];
-  const LABEL = {core: "Core: buy", coreadd: "Core: top up", new: "Swing: buy", add: "Swing: add to"};
-  const ICON = {core: "🌳", coreadd: "➕", new: "🆕", add: "➕"};
-  C.forEach(c => {
-    const r = c.r, isCore = c.k === "core" || c.k === "coreadd";
-    if (gn.pause) { skipped.push({c, why: "new buys are paused (account pain threshold)"}); return; }
-    const lim = [[c.want, "its normal size"],
-      [(isCore ? coreShare * E - coreVal : (1 - coreShare) * E + 0.5 * Math.max(0, coreShare * E - coreVal) - swingVal), isCore ? "the core pot is at its ceiling" : "the swing pot is full (half of the unused core room stays free for core dips)"],
-      [cash - floor, "no cash left above the amount kept back"],
-      [E * LIMITS.stock - (valOf[c.t] || 0), "25% per stock"],
-      [E * LIMITS.cat - (catW[r.category] || 0), "40% per category"]];
-    if (!isCore && c.perShare > 0) lim.push([Math.max(0, E * LIMITS.heat - heat) / c.perShare * c.price, "6% total swing risk"]);
-    let amt = Infinity, bind = "";
-    lim.forEach(([v, why]) => { if (v < amt) { amt = Math.max(0, v); bind = why; } });
-    if (amt < LIMITS.minTrade) {
-      const took = funded.filter(f => f.conv >= c.conv).slice(0, 3).map(f => `${f.t} (${f.conv})`);
-      skipped.push({c, why: bind + (took.length && /cash|pot/.test(bind) ? `: the money went to ${took.join(", ")}, which scored higher` : "")});
-      return;
-    }
-    // book it
-    cash -= amt; catW[r.category] = (catW[r.category] || 0) + amt; valOf[c.t] = (valOf[c.t] || 0) + amt;
-    if (isCore) coreVal += amt; else { swingVal += amt; heat += amt / c.price * c.perShare; }
-    funded.push(c);
-    const part = amt < c.want * 0.9 ? ` (partly: limited by ${bind})` : "";
-    let title, why;
-    if (c.k === "core") {
-      const lp = Math.min(r.close + 0.25 * r.atr, r.core_zone_hi ? Math.max(r.core_zone_hi, r.close) : Infinity);
-      title = `${LABEL.core} a first tranche ≈${gbp(amt)} of ${c.t}, up to ${px(r, lp)}`;
-      why = `Opportunity: ${esc(r.core_opp)}. #${r.core_rank} on the master core list (${sgn(Math.round(r.m6_1 * 100))}% over 6 months). Built in thirds: the next tranches come on later dips. Long hold: sells only on a trend break, faded momentum or the profit lock.${part}`;
-    } else if (c.k === "coreadd") {
-      const lp = r.sma20 ? Math.min(r.sma20 * 1.02, c.h.close) : c.h.close;
-      title = `${LABEL.coreadd} ${c.t}: another tranche ≈${gbp(amt)}, limit ${px(r, lp)}`; why = esc(c.h.headline) + ". Built in thirds, one per dip." + part;
-    } else if (c.k === "new") {
-      const ceil = Math.min(r.close + (meta.ceiling_atr || 0.25) * r.atr, r.buy_below || Infinity);
-      title = `${LABEL.new} ≈${gbp(amt)} of ${c.t}, up to ${px(r, ceil)}`;
-      why = `Top pick. Stop ${px(r, r.stop)}: planned loss ≈${gbp(amt / c.price * c.perShare)}. Skip it if it opens above ${px(r, ceil)}.${part}`;
-    } else {
-      const lp = r.sma20 && r.sma20 > c.h.close * 0.95 ? Math.min(r.sma20, c.h.close) : c.h.close - 0.5 * (c.h.atr || 0);
-      title = `${LABEL.add} ${c.t}: ≈${gbp(amt)}, limit ${px(r, lp)}`; why = `${esc(c.h.headline)}. Half a normal size, on a dip only.${part}`;
-    }
-    A.push({k: c.k, icon: ICON[c.k], t: c.t, conv: c.conv, title, why});
-    V[c.t] = {s: "buy", text: `${title.replace(/^(Core|Swing): /, "")} · conviction ${c.conv}${part}`};
-  });
-  const NOUN = {core: "Core buy", coreadd: "Core top-up", new: "Swing buy", add: "Adding"};
-  skipped.forEach(({c, why}) => V[c.t] = V[c.t] || {s: "skip", text: `${NOUN[c.k]} (conviction ${c.conv}) isn't funded today: ${why}.`});
-
-  // 4. rotation: a strong unfunded swing idea vs your weakest swing holding with no job of its own
-  skipped.filter(s => s.c.k === "new" && !gn.pause).forEach(({c}) => {
-    const weak = swingH.filter(h => h.action === "hold" && !h.top_pick && h.composite != null && !V[h.ticker])
-      .map(h => ({h, conv: conviction(rowOf(h.ticker) || h, "add") - 5})).filter(x => x.conv <= c.conv - 15).sort((a, b) => a.conv - b.conv)[0];
-    if (!weak) return;
-    V[weak.h.ticker] = {s: "rotate", text: `Candidate to sell to fund ${c.t} (conviction ${weak.conv} vs ${c.conv}).`};
-    A.push({k: "rotate", icon: "🔄", t: weak.h.ticker, title: `Consider selling ${weak.h.ticker} (≈${gbp(weak.h.value)}) to fund ${c.t}`,
-      why: `${weak.h.ticker} scores ${weak.conv}, ${c.t} scores ${c.conv}. Only if you're not holding ${weak.h.ticker} for a reason the scanner can't see.`});
-  });
-  if (gn.pause) A.push({k: "pause", icon: "⏸️", title: "New buys paused: account pain threshold hit",
-    why: gn.giveback >= LIMITS.acctGiveback ? `The account has given back ${Math.round(gn.giveback * 100)}% of its best gain. Sells still apply.` : `The account is ${Math.round(gn.drawdown * 100)}% below its peak value. Sells still apply.`});
-  if (!A.length) A.push({k: "none", icon: "💤", title: "Nothing to do today", why: "No sells needed and nothing scored high enough to fund. Doing nothing is often the right call."});
-  // holdings with nothing to do also get one clear line
+  // 2. over the cap: no new buys
+  const over = coreV + swingV - cap * E;
+  if (over > MIN_TRADE) A.push({icon: "⛔", title: `AI money is ${gbp(over)} over your ${Math.round(cap * 100)}% cap: no new buys`,
+    why: "Let swing exits bring it down, or trim your weakest swing position. The core ETF is never sold just to make room."});
+  // 3. core ETF: buy up to its share any time; trim only at the monthly review
+  const gap = coreT * E - coreV, reviewDue = !G.core_review || -daysTo(G.core_review) >= 28;
+  if (gap > Math.max(MIN_TRADE, 0.03 * E)) {
+    const amt = Math.min(gap, cash, Math.max(0, roomCap()));
+    if (amt >= MIN_TRADE) {
+      cash -= amt; coreV += amt;
+      A.push({icon: "🌳", title: `Core: buy ≈${gbp(amt)} of ${ETF.ticker ? ETF.ticker.replace(".L", "") : "the core ETF"}`,
+        why: `${esc(ETF.name || "Core ETF")}. Brings the core up to its ${Math.round(coreT * 100)}% share. Buy at the market price; no need to wait for a dip (the tests showed waiting cost more than it saved).`});
+      V[ETF.ticker] = {s: "buy", text: `Top up by ≈${gbp(amt)} to its ${Math.round(coreT * 100)}% share.`};
+    } else skipped.push({t: ETF.ticker, what: "Core top-up", why: cash < MIN_TRADE ? "not enough cash" : "the AI cap is full"});
+  } else if (coreV > (coreT + 0.08) * E && reviewDue) {
+    const amt = coreV - coreT * E;
+    cash += amt; coreV -= amt;
+    A.push({icon: "✂️", title: `Core review: sell ≈${gbp(amt)} of ${ETF.ticker.replace(".L", "")}`, why: `It has grown past its ${Math.round(coreT * 100)}% share. Taking it back keeps your risk where you set it.`});
+    V[ETF.ticker] = {s: "sell", text: `Monthly review: trim ≈${gbp(amt)} back to ${Math.round(coreT * 100)}%.`};
+  }
+  // 4. swing: today's top picks, then adds, inside the swing budget and the cap
+  const swingRoom = () => Math.min(swingB * E - swingV, roomCap(), cash);
+  if (meta.swing_paused) {
+    A.push({icon: "⏸️", title: "Swing trading paused", why: `The live paper record is ${sgn((meta.paper || {}).avg_r)}R on average after ${(meta.paper || {}).closed} trades, so swing trades haven't earned their place yet. Sells still apply.`});
+  } else {
+    const ideas = rows.filter(r => r.top_pick && !held.has(r.ticker)).sort((a, b) => b.composite - a.composite)
+      .map(r => ({r, t: r.ticker, k: "new", perShare: toGBP(r, r.close - r.stop), price: toGBP(r, r.close)}))
+      .concat(swingH.filter(h => h.action === "add").map(h => { const r = rows.find(x => x.ticker === h.ticker) || {...h, currency: h.currency};
+        return {r, h, t: h.ticker, k: "add", perShare: toGBP(r, h.close - h.stop), price: toGBP(r, h.close)}; }));
+    ideas.forEach(c => {
+      if (c.perShare <= 0) return;
+      const want = E * risk * (c.k === "add" ? 0.5 : 1) / c.perShare * c.price;
+      const lim = [[want, "its normal size"], [swingRoom(), swingV >= swingB * E ? "the swing budget is used up" : roomCap() <= 0 ? "the AI cap is full" : "not enough cash"],
+                   [E * 0.25 - (c.h ? c.h.value : 0), "25% per stock"]];
+      let amt = Infinity, why = "";
+      lim.forEach(([v, w]) => { if (v < amt) { amt = Math.max(0, v); why = w; } });
+      if (amt < MIN_TRADE) { skipped.push({t: c.t, what: c.k === "add" ? "Adding" : "Swing buy", why}); return; }
+      cash -= amt; swingV += amt;
+      const r = c.r;
+      if (c.k === "new") {
+        const ceil = Math.min(r.close + (meta.ceiling_atr || 0.25) * r.atr, r.buy_below || Infinity);
+        A.push({icon: "⚡", title: `Swing: buy ≈${gbp(amt)} of ${c.t}, up to ${px(r, ceil)}`,
+          why: `Top pick. Stop ${px(r, r.stop)}: planned loss ≈${gbp(amt / c.price * c.perShare)}. Skip it if it opens above ${px(r, ceil)}.${amt < want * 0.9 ? ` Smaller than normal: ${why}.` : ""}`});
+        V[c.t] = {s: "buy", text: `Buy ≈${gbp(amt)}, up to ${px(r, ceil)}.`};
+      } else {
+        const lp = r.sma20 && r.sma20 > c.h.close * 0.95 ? Math.min(r.sma20, c.h.close) : c.h.close;
+        A.push({icon: "➕", title: `Swing: add ≈${gbp(amt)} to ${c.t}, limit ${px(r, lp)}`, why: `${esc(c.h.headline)}. Half a normal size, on a dip only.`});
+        V[c.t] = {s: "buy", text: `Add ≈${gbp(amt)} on a dip to ${px(r, lp)}.`};
+      }
+    });
+  }
+  skipped.forEach(s => V[s.t] = V[s.t] || {s: "skip", text: `${s.what} isn't funded today: ${s.why}.`});
+  if (!A.length) A.push({icon: "💤", title: "Nothing to do today", why: "No sells needed, the core is at its share, and nothing new fits your limits. Doing nothing is often the right call."});
   pf.holdings.forEach(h => { if (!V[h.ticker]) V[h.ticker] = {s: "hold", text: h.pain_warning ? h.headline : `Hold. ${h.headline}`}; });
   PLAN = V;
-  return {A, skipped, V, cashAfter: cash, floor, heatAfter: heat, mood, coreVal, swingVal, core0, swing0, coreShare, nCore,
-    coreRisk: coreH.reduce((a, h) => a + (h.risk_to_stop || 0), 0)};
+  return {A, skipped, cash, core0, swing0, coreV, swingV, cap, coreT, swingB, reviewDue};
 }
 
 function optimiserCard(pf){
   let G = loadGoal();
-  const setupForm = (g) => `<div class="srow">
+  const fresh = !G;
+  if (!G) G = defGoal(pf);
+  G = {...defGoal(pf), ...G};
+  const gn = goalNumbers(pf, G), P = actionPlan(pf, G), E = pf.total;
+  const ai0 = P.core0 + P.swing0, aiNow = ai0 / E, room = Math.max(0, P.cap * E - ai0);
+  const bar = Math.max(0, Math.min(1, gn.progress));
+  const setupForm = g => `<div class="srow">
       <label>Start value (£)<input id="g-start" type="number" value="${g.start}"></label>
       <label>Start date<input id="g-date" type="date" value="${g.start_date}"></label>
-      <label>Goal (% gain)<input id="g-pct" type="number" value="${g.target_pct}"></label>
-      <label>Swing trades per month<input id="g-tpm" type="number" min="1" max="20" value="${g.per_month}"></label>
-      <label>Core share (%)<input id="g-core" type="number" min="0" max="90" step="10" value="${g.core_pct ?? 60}"></label></div>
+      <label>Goal (% gain)<input id="g-pct" type="number" value="${g.target_pct}"></label></div>
+    <div class="srow"><label>AI cap (% of pot)<input id="g-cap" type="number" min="10" max="100" step="5" value="${g.cap_pct}"></label>
+      <label>Core ETF share (%)<input id="g-core" type="number" min="0" max="100" step="5" value="${g.core_pct}"></label></div>
     <div class="srow"><label>Deposit (£)<input id="g-dep" type="number" placeholder="e.g. 1000"></label>
       <label>Deposit date<input id="g-depd" type="date" value="${meta.run_date}"></label></div>
-    <div class="wbtns"><button class="btn" id="g-save">Save goal</button></div>
-    <div class="ft">Deposits made after the start date are taken out of the gain, so topping up never counts as profit. Saved on this device only.</div>`;
-  const fresh = !G;
-  if (!G) G = {start: Math.round(pf.total), start_date: meta.run_date, target_pct: 25, per_month: 4, deposits: [], core_pct: 60};
-  const gn = goalNumbers(pf, G), plan = actionPlan(pf, G, gn);
-  const sims = [0.5, 1, 1.5, 2].map(rp => [rp, simulateGoal(pf.total, Math.max(0, gn.target - gn.gain), rp, G.per_month)]);
-  const S = sims.find(x => x[0] === (SET.risk || 1)) || sims[1];
-  const mo = m => m == null ? "—" : m < 1 ? "under a month" : m >= 24 ? `${(m / 12).toFixed(1)} years` : `${m} months`;
-  const simRows = sims.map(([rp, s]) => s ? `<tr class="${rp === (SET.risk || 1) ? "me" : ""}"><td>${rp}%</td><td>${mo(s.median)}</td><td>${mo(s.slow)}</td><td>${Math.round(s.dd * 100)}%</td><td>${Math.round(s.badDD * 100)}%</td><td>${Math.round(s.reach5y * 100)}%</td></tr>` : "").join("");
-  const bar = Math.max(0, Math.min(1, gn.progress));
+    <div class="wbtns"><button class="btn" id="g-save">Save</button></div>
+    <div class="ft">The swing budget is the cap minus the core share. Deposits after the start date aren't counted as profit. Saved on this device only.</div>`;
   $("optimiser").innerHTML = `<div class="ecard">
-    <h4>🎯 Goal: +${G.target_pct}% on ${gbp(G.start + gn.deposits)} → ${gbp(G.start + gn.deposits + gn.target)}</h4>
-    ${fresh ? `<div class="note">Starting from today's account value. Open "Goal settings" to change it, and record each top-up as a deposit when it lands, so it isn't counted as profit.</div>` : ""}
+    <h4>Your pot today</h4>
+    <div class="pgrid">
+      <span>Total</span><b>${gbp(E)}</b>
+      <span>🌳 Core ETF</span><b>${gbp(P.core0)} <small>of ${gbp(P.coreT * E)} allowed (${Math.round(P.coreT * 100)}%)</small></b>
+      <span>⚡ Swing trades</span><b>${gbp(P.swing0)} <small>of ${gbp(P.swingB * E)} allowed (${Math.round(P.swingB * 100)}%)</small></b>
+      <span>All AI money</span><b class="${aiNow > P.cap + 0.005 ? "dn" : ""}">${Math.round(aiNow * 100)}% <small>cap ${Math.round(P.cap * 100)}%</small></b>
+      <span>Cash</span><b>${gbp(pf.cash)}</b>
+      <span>Room to invest</span><b>${gbp(Math.min(room, pf.cash))}</b></div>
+    <div class="gbar" title="AI money vs cap"><i style="width:${Math.min(100, aiNow / P.cap * 100)}%;background:${aiNow > P.cap ? "var(--red)" : "var(--blue)"}"></i></div>
+    <p class="ft">Stress test: if AI stocks fell ${Math.round(STRESS * 100)}%, the pot would lose about ${gbp(ai0 * STRESS)} (${Math.round(aiNow * STRESS * 100)}% of it). At the cap, the most would be about ${Math.round(P.cap * STRESS * 100)}%.</p>
+    <h4 style="margin-top:14px">Today's actions</h4>
+    <ul class="aplan">${P.A.map(a => `<li><span>${a.icon}</span><span><b>${esc(a.title)}</b><div class="ft">${a.why}</div></span></li>`).join("")}</ul>
+    ${P.skipped.length ? `<details><summary>Not funded today (${P.skipped.length})</summary><ul class="aplan">${P.skipped.map(s => `<li><span>⏭️</span><span><b>${esc(s.t)}</b> <span class="ft">${esc(s.what)}</span><div class="ft">${esc(s.why)}</div></span></li>`).join("")}</ul></details>` : ""}
+    <div class="ft">${P.reviewDue ? `Monthly core review due: <a href="#" id="g-rev">mark it done</a> once you've acted on any core line.` : `Next core review in about ${28 + daysTo(G.core_review)} days.`}</div>
+    <h4 style="margin-top:14px">🎯 Goal: +${G.target_pct}% on ${gbp(G.start + gn.deposits)}</h4>
     <div class="gbar"><i style="width:${bar * 100}%"></i></div>
-    <p class="etext"><b>${gn.gain >= 0 ? "Gained" : "Down"} ${gbp(Math.abs(gn.gain))}</b> of ${gbp(gn.target)} (${Math.round(gn.progress * 100)}% of the way) since ${fmtDate(G.start_date)}.
-      ${gn.deposits ? `Excludes ${gbp(gn.deposits)} of deposits.` : ""} Account peak drop: ${Math.round(gn.drawdown * 100)}%.${gn.peakGain > 0 ? ` Best gain so far ${gbp(gn.peakGain)}; given back ${Math.round(gn.giveback * 100)}%.` : ""}</p>
-    ${S[1] ? `<p class="etext">At your ${SET.risk || 1}% risk per trade and about ${G.per_month} trades a month, the tested results suggest a typical <b>${mo(S[1].median)}</b> to reach it (slower 1 in 5: ${mo(S[1].slow)}), with a typical dip of ${Math.round(S[1].dd * 100)}% along the way.${S[1].meanR <= 0 ? " <b>Warning: the tested average trade is negative after costs, so the goal isn't reachable on current evidence.</b>" : ""}</p>
-      <details><summary>Risk vs time to goal</summary>
-      <table class="etable"><tr><th>Risk/trade</th><th>Typical</th><th>Slow case</th><th>Typical dip</th><th>Bad dip (1 in 10)</th><th>Reached in 5y</th></tr>${simRows}</table>
-      <div class="ft">More risk gets there faster on average, but the dips grow just as fast. The goal never raises your risk limits: change risk yourself in Trade plan settings if you choose to. Rough model: it covers the swing trades only and assumes future trades look like the tested ones, which isn't guaranteed. Whatever the core pot earns comes on top; it isn't modelled until the fair momentum test is done.</div></details>` : `<p class="ft">The time-to-goal estimate appears after the next research run.</p>`}
-    <h4 style="margin-top:14px">Your two pots</h4>
-    <div class="pgrid"><span>🌳 Core (long holds)</span><b>${gbp(plan.core0)} <small>→ ${gbp(plan.coreVal)} after today's plan · ceiling ${Math.round(plan.coreShare * 100)}% ≈ ${gbp(plan.coreShare * pf.total)}, up to ${plan.nCore} stocks, filled only on dips</small></b>
-      <span>⚡ Swing trades</span><b>${gbp(plan.swing0)} <small>→ ${gbp(plan.swingVal)} after today's plan · up to ${Math.round((1 - plan.coreShare) * 100)}% plus any core money not yet used</small></b></div>
-    <div class="ft">Core today: ${(pf.holdings.filter(h => h.sleeve === "core").map(h => esc(h.ticker)).join(", ")) || "none yet"}. Master list: ${(pf.core_targets || []).map(t => { const r = rows.find(x => x.ticker === t); return r && r.core_opp ? `<b>${esc(t)} 🟢</b>` : esc(t); }).join(", ") || "none qualify today"} (🟢 = buying opportunity today; the rest wait for a dip, and the hourly watch alerts you when one enters its buy zone).
-      ${(() => { const d = G.core_review ? -daysTo(G.core_review) : 99; return d >= 28 ? `<b>Monthly core review due.</b> Check the "swap out" lines below, then <a href="#" id="g-rev">mark it done</a>.` : `Next core review in about ${28 - d} days.`; })()}</div>
-    <h4 style="margin-top:14px">Today's action plan</h4>
-    <ul class="aplan">${plan.A.map(a => `<li><span>${a.icon}</span><span><b>${esc(a.title)}</b>${a.conv != null ? ` <span class="conv">${a.conv}</span>` : ""}<div class="ft">${a.why}</div></span></li>`).join("")}</ul>
-    ${plan.skipped.length ? `<details><summary>Not funded today (${plan.skipped.length})</summary><ul class="aplan">${plan.skipped.map(({c, why}) =>
-      `<li><span>⏭️</span><span><b>${esc(c.t)}</b> <span class="conv">${c.conv}</span> <span class="ft">${{core: "core buy", coreadd: "core top-up", new: "swing buy", add: "swing add"}[c.k]}</span><div class="ft">${esc(why)}</div></span></li>`).join("")}</ul></details>` : ""}
-    <div class="ft">${CONV_HOW} Sells come first; then ideas from every layer compete for the same cash in conviction order.</div>
-    <div class="ft">Swing limits: ${SET.risk || 1}% risk per trade · ${LIMITS.heat * 100}% total swing risk · core risk to its stops now ≈${gbp(plan.coreRisk)} · ${LIMITS.stock * 100}% per stock · ${LIMITS.cat * 100}% per category · ${gbp(plan.floor)} cash kept back (market ${esc(plan.mood)}) · new buys pause if the account gives back ${LIMITS.acctGiveback * 100}% of its best gain or drops ${LIMITS.acctDrawdown * 100}% from its peak.
-    After these: cash ≈${gbp(plan.cashAfter)}, swing risk if every stop is hit ≈${gbp(plan.heatAfter)} (${(plan.heatAfter / pf.total * 100).toFixed(1)}%).</div>
-    <details style="margin-top:10px"><summary>Goal settings and deposits</summary>${setupForm(G)}
+    <p class="etext">${gn.gain >= 0 ? "Gained" : "Down"} ${gbp(Math.abs(gn.gain))} of ${gbp(gn.target)} (${Math.round(gn.progress * 100)}% of the way) since ${fmtDate(G.start_date)}.${gn.deposits ? ` Excludes ${gbp(gn.deposits)} of deposits.` : ""} Drop from the account's peak: ${Math.round(gn.drawdown * 100)}%.</p>
+    ${fresh ? `<div class="note">Starting from today's value. Open "Settings" to change the goal, the AI cap or the core share, and record each top-up as a deposit.</div>` : ""}
+    <details style="margin-top:10px"><summary>Settings and deposits</summary>${setupForm(G)}
       ${(G.deposits || []).length ? `<div class="ft">Deposits: ${G.deposits.map((d, i) => `${fmtDate(d.date)} ${gbp(d.amount)} <a href="#" data-del="${i}">remove</a>`).join(" · ")}</div>` : ""}</details>
   </div>`;
   $("g-save").onclick = () => {
     const dep = parseFloat($("g-dep").value);
-    const g = {start: parseFloat($("g-start").value) || 2000, start_date: $("g-date").value || meta.run_date,
-      target_pct: parseFloat($("g-pct").value) || 25, per_month: Math.max(1, parseInt($("g-tpm").value) || 4), deposits: G.deposits || [],
-      core_pct: Math.min(90, Math.max(0, parseFloat($("g-core").value) || 0)), core_review: G.core_review};
+    const g = {...G, start: parseFloat($("g-start").value) || G.start, start_date: $("g-date").value || G.start_date,
+      target_pct: parseFloat($("g-pct").value) || 25, cap_pct: Math.min(100, Math.max(10, parseFloat($("g-cap").value) || 40)),
+      core_pct: Math.min(100, Math.max(0, parseFloat($("g-core").value) || 0)), deposits: G.deposits || []};
     if (dep > 0) g.deposits.push({date: $("g-depd").value || meta.run_date, amount: dep});
     saveGoal(g); renderPortfolio(pf);
   };
-  if ($("g-rev")) $("g-rev").onclick = e => { e.preventDefault(); G.core_review = meta.run_date; saveGoal(G); renderPortfolio(pf); };
+  if ($("g-rev")) $("g-rev").onclick = e => { e.preventDefault(); saveGoal({...G, core_review: meta.run_date}); renderPortfolio(pf); };
   $("optimiser").querySelectorAll("[data-del]").forEach(a => a.onclick = e => { e.preventDefault(); G.deposits.splice(+a.dataset.del, 1); saveGoal(G); renderPortfolio(pf); });
 }
 
 function renderPortfolio(pf){
-  try { const G0 = loadGoal() || {start: Math.round(pf.total), start_date: meta.run_date, target_pct: 25, per_month: 4, deposits: [], core_pct: 60};
-        actionPlan(pf, G0, goalNumbers(pf, G0)); } catch (e) { console.error("plan", e); }
+  try { actionPlan(pf, {...defGoal(pf), ...(loadGoal() || {})}); } catch (e) { console.error("plan", e); }
   const g = v => (v < 0 ? "−£" : "£") + Math.abs(Math.round(v)).toLocaleString();
   const pc = (v, d = 1) => `${v >= 0 ? "+" : ""}${(v * 100).toFixed(d)}%`;
   const icon = {exit: ["🔴", "Exit", "s-exit"], trim: ["🟡", "Trim", "s-watch"], add: ["🟢", "Add", "s-buy"], hold: ["⚪", "Hold", "s-none"]};
   const cats = pf.categories.map(c => `<span>${esc(c.category)}</span><div class="wbar"><i style="width:${Math.min(100, c.weight * 100)}%"></i></div><span>${Math.round(c.weight * 100)}%</span>`).join("");
   const hs = pf.holdings.map(h => {
-    const r = rows.find(x => x.ticker === h.ticker) || {currency: h.ticker.endsWith(".L") ? "GBp" : "USD"};
+    const r = rows.find(x => x.ticker === h.ticker) || {currency: h.sleeve === "core" ? "GBP" : h.ticker.endsWith(".L") ? "GBp" : "USD"};
     return `<div class="pfh-item">
-      <div class="pfh-top"><span class="tk" data-t="${esc(h.ticker)}">${esc(h.ticker)}</span><span class="ft">${h.sleeve === "core" ? "🌳 core" : h.sleeve === "swing" ? "⚡ swing" : ""}</span>${PLAN && PLAN[h.ticker] && PLAN[h.ticker].s === "skip" ? `<span class="pill s-watch">⏭️ ${icon[h.action][1]}: not today</span>` : PLAN && PLAN[h.ticker] && PLAN[h.ticker].s === "rotate" ? `<span class="pill s-watch">🔄 Rotate?</span>` : `<span class="pill ${icon[h.action][2]}">${icon[h.action][0]} ${icon[h.action][1]}</span>`}</div>
+      <div class="pfh-top"><span class="tk" data-t="${esc(h.ticker)}">${esc(h.ticker)}</span><span class="ft">${h.sleeve === "core" ? "🌳 core ETF" : "⚡ swing"}</span>${PLAN && PLAN[h.ticker] && PLAN[h.ticker].s === "skip" ? `<span class="pill s-watch">⏭️ ${icon[h.action][1]}: not today</span>` : PLAN && PLAN[h.ticker] && PLAN[h.ticker].s === "buy" && h.sleeve === "core" ? `<span class="pill s-buy">🌳 Top up</span>` : `<span class="pill ${icon[h.action][2]}">${icon[h.action][0]} ${icon[h.action][1]}</span>`}</div>
       <div class="qhead" style="font-size:14px;margin:4px 0">${esc(h.headline)}</div>
       ${PLAN && PLAN[h.ticker] ? `<div class="verdict v-${PLAN[h.ticker].s}">📋 Today's plan: ${esc(PLAN[h.ticker].text)}</div>` : ""}
       <div class="pgrid"><span>Value</span><b>${g(h.value)} <small>(${Math.round(h.weight * 100)}% of portfolio)</small></b>
@@ -1581,22 +1496,15 @@ function changesSection(){
 }
 
 function coreSection(){
-  const cs = rows.filter(r => r.core_rank).sort((a, b) => a.core_rank - b.core_rank);
-  const master = cs.filter(r => r.core_target);
-  if (!master.length) { $("coresec").innerHTML = `<div class="nopick">No stock qualifies for the master core list today (rising over 6 months, above its 200-day average, fundamentals not negative).</div>`; return; }
-  const nOpp = master.filter(r => r.core_opp).length;
-  $("coresec").innerHTML = `<div class="ecard">
-    <p class="etext"><b>${nOpp ? `${nOpp} buying opportunit${nOpp === 1 ? "y" : "ies"} today.` : "No buying opportunity today: the master list is waiting for dips."}</b> Core stocks are bought only on good entries, a third at a time.</p>
-    <table class="etable"><tr><th>#</th><th>Stock</th><th class="n">6 months</th><th class="n">Buy zone</th><th>Today</th></tr>
-    ${master.map(r => `<tr data-t="${esc(r.ticker)}"><td>${r.core_rank}</td><td><b>${esc(r.ticker)}</b><div class="ft">${esc(r.category)}</div></td><td class="n">${sgn(Math.round(r.m6_1 * 100))}%</td>
-      <td class="n">${r.core_zone_lo ? `${px(r, r.core_zone_lo)}–${px(r, r.core_zone_hi)}` : "—"}</td>
-      <td>${r.core_opp ? `🟢 <span class="ft">${esc(r.core_opp.split(/ \(|, | while/)[0])}</span>` : r.core_zone_hi && r.close > r.core_zone_hi ? `<span class="ft">⏳ wait: ${((r.close / r.core_zone_hi - 1) * 100).toFixed(0)}% above the zone</span>` : `<span class="ft">⏳ wait</span>`}</td></tr>`).join("")}</table>
-    ${cs.length > master.length ? `<div class="ft">Next in line: ${cs.filter(r => !r.core_target).slice(0, 5).map(r => esc(r.ticker)).join(", ")}.</div>` : ""}
-    <div class="ft">The master list is the ${master.length} best qualifiers by 6-month momentum (skipping the last month), re-ranked every day. Buy zone = between the 20- and 50-day averages, never under the 200-day. Opportunities: a pullback into the zone, oversold (RSI 40 or lower), or a sharp 5-day dip, all while the long-term uptrend holds and not in earnings week. Untested so far: the fair momentum test will check these entries. Caveat: the list only holds today's AI winners, which may flatter momentum.</div></div>`;
-  $("coresec").querySelectorAll("tr[data-t]").forEach(tr => tr.onclick = () => {
-    state.q = tr.dataset.t; $("q").value = tr.dataset.t; state.cat = ""; $("cat").value = ""; state.sig = ""; chips(); list(true);
-    $("allh").scrollIntoView({behavior: "smooth"});
-  });
+  const E = meta.core_etf || {};
+  if (!E.ok) { $("coresec").innerHTML = `<div class="nopick">No price data for the core ETF (${esc(E.ticker || "")}) today.</div>`; return; }
+  const r = {currency: "GBP"};
+  $("coresec").innerHTML = `<div class="ecard"><div class="qhead">${esc(E.name)} <span class="ft">${esc(E.ticker.replace(".L", ""))} · London · in pounds</span></div>
+    <div class="pgrid"><span>Price</span><b>${px(r, E.close)} <small>${fmtDate(E.last_bar)}</small></b>
+      <span>1 month · 6 months · 1 year</span><b>${pct(E.chg_1m)} · ${pct(E.chg_6m)} · ${pct(E.chg_1y)}</b>
+      <span>Below its 1-year high</span><b>${pct(E.off_high)}</b>
+      <span>Long-term trend</span><b>${E.above_200d == null ? "—" : E.above_200d ? "above its 200-day average" : "below its 200-day average"}</b></div>
+    <div class="ft">The core simply owns the AI chip sector through one fund: bought straight away, held for the long term, brought back to its share once a month. The research found that picking AI stocks for the core added little over owning the sector broadly, and that the real risk control is capping how much of the pot is in AI.</div></div>`;
 }
 
 function picks(){

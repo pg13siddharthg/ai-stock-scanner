@@ -371,6 +371,31 @@ def main():
         exp("4. Number of holdings", f"{n} stocks{' (baseline)' if n == 4 else ''}", {"n": n})
     exp("5. Sizing", "Equal (baseline)", {})
     exp("5. Sizing", "Inverse volatility", {"sizing": "invvol"})
+    EWp = ewr["pit"]
+    def expp(group, label, cfg):
+        groups.setdefault(group, []).append(row(label, run({**cfg, "universe": "pit"}), EWp, qqq))
+    for lab, s_ in (("6 months", "m6"), ("6 + 12 months blended", "blend"), ("12 months minus last month", "m12"),
+                    ("Blended, volatility-adjusted", "voladj")):
+        expp("1b. Signal, point-in-time list", lab, {"signal": s_})
+    for lab, e in (("At once", "now"), ("Staggered", "stagger"), ("Dip, 21-day deadline", "dip"), ("Dip, no deadline (live core)", "dip_open")):
+        expp("2b. Entry, point-in-time list", lab, {"entry": e})
+    expp("3b. Exits, point-in-time list", "Monthly rebalance", {})
+    for lab, ex in (("Hold until faded", ("fade",)), ("+ trend break", ("fade", "trend")), ("+ profit lock", ("fade", "lock")),
+                    ("All three (live core exits)", ("fade", "trend", "lock"))):
+        expp("3b. Exits, point-in-time list", lab, {"build": "hold", "exits": ex})
+    for n_ in (4, 6, 8, 12):
+        expp("4b. Holdings, point-in-time list", f"{n_} stocks", {"n": n_})
+    expp("5b. Sizing, point-in-time list", "Equal", {})
+    expp("5b. Sizing, point-in-time list", "Inverse volatility", {"sizing": "invvol"})
+    expp("7b. Live core, point-in-time list", "Live core rule", LIVE)
+    # how much do the judgement-based ai_since years matter? shift them all a year earlier / later
+    for shift in (-1, 1):
+        Ds = {**D, "since": {t: y + shift for t, y in D["since"].items()}}
+        Ps = Panel(Ds, fair, pit=True)
+        ews = equal_weight(Ps)
+        for lab, cfg in (("Equal weight", None), ("Baseline", {}), ("Candidate A", CANDIDATES["Candidate A: blended, 8 stocks, inverse-vol, monthly"])):
+            r_ = ews if cfg is None else simulate(Ps, {**BASE, **cfg})
+            groups.setdefault("6b. ai_since years shifted", []).append(row(f"{lab}, years {shift:+d}", r_, ews, qqq))
     exp("6. Universe", "Fair list (baseline)", {})
     exp("6. Universe", "Point-in-time AI eligibility", {"universe": "pit"})
     exp("6. Universe", "Today's list only (survivorship reference)", {"universe": "today"})
@@ -441,6 +466,18 @@ def main():
     OUT_JSON.write_text(json.dumps(res, indent=1, default=lambda o: None if o is None else float(o)))
     OUT_HTML.write_text(report(res))
     print("Done:", OUT_HTML)
+    # exposure research (point-in-time list), on the same data
+    from . import exposure_test as xt
+    if qqq is not None or a.demo:
+        X = xt.run(D, P, D["qqq_local"])
+        X.update({"run": res["run"], "demo": a.demo})
+        # saved inside the momentum test's own files, so the existing workflow commits it as is
+        res["exposure"] = X
+        OUT_JSON.write_text(json.dumps(res, indent=1, default=lambda o: None if o is None else float(o)))
+        page = xt.report(X)
+        body = page[page.index("<h1>"):]
+        OUT_HTML.write_text(report(res) + "<hr style='margin:40px 0'>" + body.replace("<h1>Exposure research</h1>", "<h1 id=exposure>Part 2: exposure research</h1>"))
+        print("Done: exposure research added to", OUT_HTML)
 
 
 # ---------------------------------------------------------------- report page

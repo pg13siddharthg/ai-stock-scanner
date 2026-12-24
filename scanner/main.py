@@ -104,6 +104,8 @@ def run(args) -> pd.DataFrame:
                 nm = (p_["name"] or "").lower()
                 t_ = next((t for c, t in by_name.items() if c and (nm.startswith(c) or c.startswith(nm[:12]) and len(nm) >= 6)), t_)
             p_["ticker"] = t_
+            if p_["ticker"] == sleeve_core.ETF:   # the core ETF: public data, handled by core.py, not scored as a stock
+                continue
             if p_["ticker"] and p_["ticker"] not in known:
                 extras.append(p_["ticker"])
                 universe = pd.concat([universe, pd.DataFrame([{
@@ -122,6 +124,7 @@ def run(args) -> pd.DataFrame:
         indexes = {s: demo.get_benchmark(s) for s in market.MOOD_INDEX}
         indexes["^VIX"] = indexes["^VIX"] * 0 + 16.5
         indexes["GBPUSD=X"] = indexes["GBPUSD=X"] * 0 + 1.27
+        etf_px = demo.get_prices([sleeve_core.ETF]).get(sleeve_core.ETF)
     else:
         from . import data
         public = [t for t in tickers if t not in extras]
@@ -132,6 +135,7 @@ def run(args) -> pd.DataFrame:
         bench = {m: bp[b]["Close"] for m, b in BENCHMARKS.items() if b in bp}
         indexes = {sym: df_["Close"] for sym, df_ in bp.items()}
         funds = data.get_fundamentals([t for t in prices if t not in extras], force=args.refresh_fundamentals)
+        etf_px = data.get_prices([sleeve_core.ETF]).get(sleeve_core.ETF)
         for t_ in extras:
             if t_ in prices:
                 funds[t_] = data.fetch_fundamentals(t_, quiet=True)
@@ -186,7 +190,7 @@ def run(args) -> pd.DataFrame:
     log.info("Market mood: %s (%+d)", mood["state"], mood["score"])
 
     fund_hist = analyst_trajectory()
-    core_count = int(os.environ.get("CORE_COUNT") or sleeve_core.DEFAULT_COUNT)
+    etf = sleeve_core.status(etf_px)
     rows, skipped = [], [t for t in tickers if t not in prices and t not in extras]
     for _, u in universe.iterrows():
         t = u["ticker"]
@@ -237,9 +241,6 @@ def run(args) -> pd.DataFrame:
                       ["t_trend", "t_macd", "t_momentum", "t_volume", "t_relative"]},
             "spark": [round(float(x), 2) for x in hist["Close"].tail(60)],
             "last_bar": hist.index[-1].date().isoformat(),
-            # 6-month momentum, skipping the last month: the strategy lab's best longer-hold signal
-            "m6_1": (round(float(hist["Close"].iloc[-22] / hist["Close"].iloc[-127] - 1), 4)
-                     if len(hist) >= 127 else None),
         })
 
     df_all = pd.DataFrame(rows)
@@ -250,7 +251,6 @@ def run(args) -> pd.DataFrame:
     held_extra = (signals.apply_quality_gate(df_all[is_extra].reset_index(drop=True), 0, rules, "")
                   if is_extra.any() else df_all.iloc[0:0])
     df = df.sort_values(["rank_overall", "ticker"]).reset_index(drop=True)
-    df, held_extra = sleeve_core.rank(df, held_extra, core_count)
     # category medians, so each stock's valuation and growth can be compared with its peers
     peer_keys = ["forwardPE", "priceToSalesTrailing12Months", "revenueGrowth",
                  "operatingMargins", "grossMargins", "enterpriseToEbitda"]
@@ -269,13 +269,15 @@ def run(args) -> pd.DataFrame:
         report.append_history(df, "data/history.csv", today)
     card = scorecard.build("data/history.csv", prices) if not args.demo else demo_scorecard()
     papers = paper.update(df, hists, plan, today, save=not args.demo)
+    # swing trades earn their place: after 30 finished paper trades with an average at or below 0R, new swing buys pause
+    swing_paused = bool(papers.get("closed", 0) >= 30 and (papers.get("avg_r") or 0) <= 0)
     core_bench = core_paper.update({t: hists[t] for t in df["ticker"] if t in hists},
                                    dict(zip(universe["ticker"], universe["market"])), fx, today, save=not args.demo)
     meta = {
         "engine": {k: model.get(k) for k in ("version", "weights", "trained", "promoted_on",
                                                "last_check", "history")},
-        "scorecard": card, "paper": papers, "core_bench": core_bench, "costs": research.COSTS, "ceiling_atr": research.CEILING_ATR,
-        "weights": weights, "core_count": core_count, "tw_rules": technical.WORKINGS_RULES, "fw_rules": fundamental.BREAKDOWN_RULES,
+        "scorecard": card, "paper": papers, "swing_paused": swing_paused, "core_bench": core_bench, "costs": research.COSTS, "ceiling_atr": research.CEILING_ATR,
+        "weights": weights, "core_etf": etf, "tw_rules": technical.WORKINGS_RULES, "fw_rules": fundamental.BREAKDOWN_RULES,
         "mood": mood, "fx_gbpusd": fx_gbpusd, "health": health, "max_picks": max_picks,
         "pause_reason": pause_reason, "rules": rules, "plan": plan,
         "audit": model.get("audit"), "plan_test": model.get("plan_test"), "lab": model.get("lab"),
@@ -308,8 +310,7 @@ def run(args) -> pd.DataFrame:
             prev_pf = portfolio.decrypt(json.loads(enc.read_text()), passphrase) if passphrase else {}
         except Exception:
             pass
-        pf = sleeve_core.manage(pf, pd.concat([df, held_extra], ignore_index=True), prev_pf.get("sleeves", {}),
-                         os.environ.get("CORE_TICKERS", ""), core_count)
+        pf = sleeve_core.manage(pf, etf, {sleeve_core.ETF: etf_px} if etf_px is not None else {})
         pf_lines = portfolio.alert_lines(pf)
         if passphrase:
             # a private daily record of the account value (for the goal tracker), carried inside the
@@ -357,9 +358,7 @@ def parse_holdings(raw: str) -> dict:
 def write_latest(df: pd.DataFrame, mood: dict, today: date, qqq_close: float | None) -> None:
     """What the hourly watch needs: each stock's last close, stop, 20-day average and signal."""
     stocks = {r.ticker: {"close": r.close, "stop": r.stop, "sma20": r.sma20, "signal": r.signal,
-                         "top_pick": bool(r.top_pick), "currency": r.currency,
-                         **({"zone": [r.core_zone_lo, r.core_zone_hi]} if getattr(r, "core_target", False)
-                            and getattr(r, "core_zone_lo", None) else {})}
+                         "top_pick": bool(r.top_pick), "currency": r.currency}
               for r in df.itertuples()}
     Path("data").mkdir(exist_ok=True)
     Path("data/latest.json").write_text(json.dumps(
