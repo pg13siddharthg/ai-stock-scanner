@@ -48,18 +48,28 @@ def _targets(rule, hists, markets):
     return {t: float(w) * len(d) / 8 for t, w in zip(d["t"], iv / iv.sum())}     # empty slots stay in cash
 
 
+def _real_days(d: pd.DataFrame) -> pd.DataFrame:
+    """Drop rows recorded on days when no market was open (weekends, Christmas Day, New Year's Day)."""
+    t = pd.to_datetime(d["date"])
+    return d[(t.dt.dayofweek < 5) & ~t.dt.strftime("%m-%d").isin(["12-25", "01-01"])]
+
+
 def update(hists: dict, markets: dict, fx: pd.Series | None, today, save: bool = True) -> dict:
-    today = pd.Timestamp(today).date().isoformat()
+    # a day counts once, by the date of the prices used, not by when the scan happened to run
+    bars = [h["Close"].dropna().index[-1] for h in hists.values() if len(h["Close"].dropna())]
+    if not bars:
+        return summary()
+    today = pd.Series(bars).mode().iloc[-1].date().isoformat()
     usd = float(fx.dropna().iloc[-1]) if fx is not None and len(fx.dropna()) else 1.27
     px = {t: float(h["Close"].dropna().iloc[-1]) / (usd if markets.get(t) == "US" else 1.0)
           for t, h in hists.items() if len(h["Close"].dropna())}
     st = json.loads(STATE.read_text()) if STATE.exists() else {}
-    if st.get("last") == today:
+    if st and st.get("last", "") >= today:       # no new session since the last record
         return summary()
     first = not st
     if first:
         st = {"start": today, "days": 0, "rules": {r: {"cash": 100.0, "units": {}} for r in RULES}}
-    st["days"] = st.get("days", 0) + (0 if first else 1)
+    st["days"] = 0 if first else (_real_days(pd.read_csv(CSV))["date"].nunique() if CSV.exists() else st["days"] + 1)
     rebalance = first or st["days"] % 21 == 0
     rows = []
     for r in RULES:
@@ -87,6 +97,7 @@ def summary(extra=None) -> dict:
     if not CSV.exists() and not extra:
         return {}
     d = pd.read_csv(CSV) if CSV.exists() else pd.DataFrame(extra)
+    d = _real_days(d)
     if d.empty:
         return {}
     out = {"start": str(d["date"].min()), "days": int(d["date"].nunique()), "rules": {}}
@@ -94,6 +105,7 @@ def summary(extra=None) -> dict:
         g = g.sort_values("date")
         nav = g["nav"].astype(float)
         out["rules"][r] = {"value": round(float(nav.iloc[-1]), 2), "ret": round(float(nav.iloc[-1] / 100 - 1), 4),
-                           "max_dd": round(float((nav / nav.cummax() - 1).min()), 4),
+                           # measured from the £100 put in, so the cost of buying in counts too
+                           "max_dd": round(float((nav / nav.cummax().clip(lower=100) - 1).min()), 4),
                            "holdings": str(g["holdings"].iloc[-1])}
     return out

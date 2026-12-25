@@ -22,6 +22,9 @@ def write_dashboard(df: pd.DataFrame, meta: dict, path: str) -> None:
     # the redesign preview: same data and code, new layout (index.html is unchanged)
     try:
         from . import preview
+        fonts = Path(path).parent / "fonts"
+        fonts.mkdir(exist_ok=True)
+        (fonts / "inter.woff2").write_bytes((Path(__file__).parent / "assets" / "inter.woff2").read_bytes())
         Path(path).with_name("preview.html").write_text(preview.build(template).replace("__DATA__", data), encoding="utf-8")
     except Exception as e:      # the preview must never break the real dashboard
         log.warning("Preview not written: %s", e)

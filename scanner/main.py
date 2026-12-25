@@ -141,6 +141,13 @@ def run(args) -> pd.DataFrame:
                 funds[t_] = data.fetch_fundamentals(t_, quiet=True)
 
     today = date.today()
+    # Yahoo sometimes drops the newest session for a while. Never replace newer results with older ones.
+    newest = pd.Series([p.index[-1] for t_, p in prices.items() if t_ not in extras]).mode()
+    newest = newest.iloc[-1].date().isoformat() if len(newest) else ""
+    if not args.demo and newest < last_bar_saved():
+        log.warning("Yahoo's prices stop at %s, older than the last scan (%s). Nothing changed; try again later.",
+                    newest, last_bar_saved())
+        return None
     # 1. indicators and the five technical parts for every stock
     hists = {u["ticker"]: technical.score_history(prices[u["ticker"]], bench.get(u["market"]))
              for _, u in universe.iterrows() if u["ticker"] in prices}
@@ -355,6 +362,13 @@ def parse_holdings(raw: str) -> dict:
     return out
 
 
+def last_bar_saved() -> str:
+    try:
+        return json.loads(Path("data/latest.json").read_text()).get("latest_bar", "")
+    except Exception:
+        return ""
+
+
 def write_latest(df: pd.DataFrame, mood: dict, today: date, qqq_close: float | None) -> None:
     """What the hourly watch needs: each stock's last close, stop, 20-day average and signal."""
     stocks = {r.ticker: {"close": r.close, "stop": r.stop, "sma20": r.sma20, "signal": r.signal,
@@ -362,7 +376,7 @@ def write_latest(df: pd.DataFrame, mood: dict, today: date, qqq_close: float | N
               for r in df.itertuples()}
     Path("data").mkdir(exist_ok=True)
     Path("data/latest.json").write_text(json.dumps(
-        {"date": today.isoformat(), "mood": mood["state"], "qqq_close": qqq_close, "stocks": stocks}, indent=0))
+        {"date": today.isoformat(), "latest_bar": str(df["last_bar"].max()) if len(df) else "", "mood": mood["state"], "qqq_close": qqq_close, "stocks": stocks}, indent=0))
 
 
 def main():

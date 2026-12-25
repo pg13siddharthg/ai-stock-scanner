@@ -68,13 +68,24 @@ def _advance(t: pd.Series, h: pd.DataFrame, today: pd.Timestamp) -> pd.Series:
     return t
 
 
+def _true_signal_date(t: pd.Series, h: pd.DataFrame) -> pd.Series:
+    """A scan can run after midnight or before a session is published. Date the signal by the close it
+    was worked out from, so the entry is always the very next session."""
+    c = h["Close"][h.index <= pd.Timestamp(t["signal_date"])].tail(4)
+    same = c[(c / float(t["signal_close"]) - 1).abs() < 0.0005]
+    if len(same) and len(c) and abs(c.iloc[-1] / float(t["signal_close"]) - 1) >= 0.0005:
+        t["signal_date"] = same.index[-1].date().isoformat()
+    return t
+
+
 def update(df: pd.DataFrame, hists: dict[str, pd.DataFrame], plan: dict, today, save: bool = True) -> dict:
     book = _load()
-    today_s = pd.Timestamp(today).date().isoformat()
     # 1. move existing trades forward
     rows = []
     for _, t in book.iterrows():
         if t["status"] in ("pending", "open") and t["ticker"] in hists:
+            if t["status"] == "pending":
+                t = _true_signal_date(t.copy(), hists[t["ticker"]])
             t = _advance(t.copy(), hists[t["ticker"]], pd.Timestamp(today))
         rows.append(t)
     book = pd.DataFrame(rows, columns=COLS) if rows else book
@@ -82,9 +93,9 @@ def update(df: pd.DataFrame, hists: dict[str, pd.DataFrame], plan: dict, today, 
     live = set(book.loc[book["status"].isin(["pending", "open"]), "ticker"]) if len(book) else set()
     new = []
     for r in df[df["top_pick"]].itertuples():
-        if r.ticker in live or f"{today_s}_{r.ticker}" in set(book.get("id", [])):
+        if r.ticker in live or f"{r.last_bar}_{r.ticker}" in set(book.get("id", [])):
             continue
-        new.append({"id": f"{today_s}_{r.ticker}", "signal_date": today_s, "ticker": r.ticker, "market": r.market,
+        new.append({"id": f"{r.last_bar}_{r.ticker}", "signal_date": r.last_bar, "ticker": r.ticker, "market": r.market,
                     "signal_close": r.close, "atr": r.atr, "ceiling": round(r.close + CEILING_ATR * r.atr, 4),
                     "stop": r.stop, "target": (round(r.close + plan["target_r"] * plan["stop_mult"] * r.atr, 4)
                                                if plan.get("target_r") else None),

@@ -233,6 +233,10 @@ Records are kept in `data/core_paper.csv`. This is the clean test the backtests 
 ### Redesign preview
 Every scan also writes `…/ai-stock-scanner/preview.html`. It has the same data and calculations in a new layout, with five sections (Today, Explore, Portfolio, Lab, Settings), a tab bar on phones and a side panel on desktop. Your normal dashboard (`index.html`) is unchanged until you decide to switch. `PARITY.md` lists every feature and where it lives in the preview.
 
+How to read it: a stock has one status. Green means a top pick inside its entry zone **at a live price**. Old closing prices are greyed and dated. Stocks that aren't top picks show why, with their trade plan folded away as hypothetical. The typeface is Inter (free, licence in `scanner/assets`).
+
+If Yahoo's newest session goes missing, the scan keeps the previous results instead of replacing them with older prices.
+
 ## Everyday use
 
 **Adding or removing stocks:** open `universe.csv` on GitHub, click the pencil icon, edit,

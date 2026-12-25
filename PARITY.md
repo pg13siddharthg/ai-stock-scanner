@@ -11,7 +11,7 @@ change. Checked after building with an automated test on a phone-sized and a des
 | 3 | Live prices from the hourly watch (live.json), live note | Today freshness line; picks; stock list | ✅ |
 | 4 | What changed since the last scan, tap to open the stock | Today → What changed | ✅ |
 | 5 | Top picks with full trade plan (live entry status, buy-up-to, stop, target/time limit, size, per-stock vs pooled evidence) | Today → New opportunities | ✅ |
-| 6 | Core ETF card (price, 1m/6m/1y, off high, 200-day trend) | Explore → Core ETF; Today pot card | ✅ |
+| 6 | Core ETF card (price, 1m/6m/1y, off high, 200-day trend) | Explore → Core ETF (folded, below the list); Today pot card | ✅ |
 | 7 | Signal chips filtering the list | Explore → Signals | ✅ |
 | 8 | Best in each category | Explore → Category leaders | ✅ |
 | 9 | All-stocks list: search, US/UK, category, sort, change badges, live chip | Explore → All stocks | ✅ |
@@ -41,7 +41,7 @@ change. Checked after building with an automated test on a phone-sized and a des
 | 33 | PWA: manifest, icons, add to home screen, service worker | unchanged | ✅ |
 | 34 | Each section renders independently (one failure never blanks the page) | unchanged (same `safe()` wrapper) | ✅ |
 | 35 | Frozen core benchmark (data existed, wasn't shown) | Lab → Forward record | ➕ |
-| 36 | Forward-tested reliability summary with sample sizes | Today → How much to trust today | ➕ |
+| 36 | Forward-tested reliability summary with sample sizes | Today → Scanner reliability (short); Lab → How far to trust it (full) | ➕ |
 | 37 | Data freshness: stale scan / no live prices / demo clearly labelled | Today header | ➕ |
 | 38 | Weekend review | Today (Saturday and Sunday) | ➕ |
 | 39 | Desktop layout: side navigation, two-column Today, list + detail panel | all | ➕ |
