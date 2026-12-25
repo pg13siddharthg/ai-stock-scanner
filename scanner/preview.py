@@ -262,7 +262,7 @@ function missing(r){
   const e = evaluate(r), f = e.fund, t = Math.round(e.tech * 10) / 10;
   if (e.grid.includes("Earnings")) return "Results are due within a week, so the price could jump either way.";
   if (f <= -1) return `Fundamentals are negative (${sgn(f)}).`;
-  if (f >= 1 && t >= 2) return `Close, but it fails: ${e.fails.map(c => c.label.split(" (")[0].toLowerCase()).join("; ") || "today's limits"}.`;
+  if (f >= 1 && t >= 2) return `Close, but ${e.fails.map(c => ({fund: "fundamentals are below +1.5", strong_chart: "the chart score is below +3", not_overbought: "it's overbought", not_stretched: "it has run too far above its 20-day average", evidence: "this plan has lost money on its past setups", coverage: "too few analysts cover it", earnings: "results are due within a week"})[c.k]).join(" and ") || "today's limits are used up"}.`;
   if (f >= 1) return `Fundamentals are ${f >= 2 ? "strong" : "positive"} (${sgn(f)}), but the chart ${t <= -2 ? "is falling" : "hasn't confirmed"} (${sgn(t)}, needs +3).`;
   if (t >= 2) return `The chart is strong (${sgn(t)}), but fundamentals are only neutral (${sgn(f)}, needs +1.5).`;
   return `Neither the fundamentals (${sgn(f)}) nor the chart (${sgn(t)}) is strong enough.`;
@@ -346,6 +346,9 @@ function toPane(it){
   const pane = $("pane"), d = it && it.querySelector(".detail");
   if (!d) return;
   document.querySelectorAll("#list .item.sel").forEach(x => x.classList.remove("sel"));
+  // put the previous stock's analysis back in its row, so it can be opened again
+  const old = pane.querySelector(".detail"), home = old && $("list").querySelector(`.item[data-t="${CSS.escape(pane.dataset.t || "")}"]`);
+  if (home && !home.querySelector(".detail")) home.appendChild(old);
   pane.innerHTML = ""; pane.dataset.t = it.dataset.t; selT = it.dataset.t;
   pane.appendChild(d); it.classList.add("sel"); it.classList.remove("open");
   pane.scrollTop = 0;
@@ -391,6 +394,12 @@ renderPortfolio = function(pf){
   _rp(pf); window.PF = pf;
   try { potToday(pf); } catch (e) { console.error("pot", e); }
   try { weekly(); } catch (e) {}
+};
+// "Lock" clears your money from every section, not just Portfolio
+const _lock = lockedView;
+lockedView = function(){
+  _lock.apply(this, arguments); window.PF = null; PLAN = null;
+  potLocked("Locked. Unlock your portfolio again to see your plan."); picks(); list(); weekly();
 };
 function potToday(pf){
   const G = {...defGoal(pf), ...(loadGoal() || {})}, P = actionPlan(pf, G), E = pf.total;

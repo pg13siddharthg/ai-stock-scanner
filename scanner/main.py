@@ -300,6 +300,12 @@ def run(args) -> pd.DataFrame:
 
     Path("docs").mkdir(exist_ok=True)
     report.write_dashboard(df, meta, "docs/index.html")
+    try:                          # a year of closes for the light preview's charts (public list only)
+        from . import preview_light
+        preview_light.write_history(hists, {t: m for t, m in zip(df["ticker"], df["market"])},
+                                    (sleeve_core.ETF, etf_px), Path("docs/history.json"))
+    except Exception as e:
+        log.warning("Chart history not written: %s", type(e).__name__)
     report.write_results_csv(df, "docs/results.csv", today)
     if not args.demo:
         q = indexes.get("QQQ")
