@@ -1,23 +1,25 @@
 name: Hourly watch
 
+# Checks prices every 15 minutes while markets are open.
+# GitHub often skips or delays scheduled starts, so this asks for a start every 30 minutes, and each
+# run that does start keeps checking for up to 5.5 hours. One is always waiting to take over.
+# "Run workflow" by hand does a single check straight away.
 on:
   schedule:
-    # Every hour at :05 past, 08:05 to 21:05 UTC, Monday to Friday.
-    # Covers the London session (08:00-16:30 UK time) and the US session (14:30-21:00 UK time in winter).
-    - cron: "5 8-21 * * 1-5"
+    - cron: "11,41 7-20 * * 1-5"
   workflow_dispatch:
 
 permissions:
   contents: write
 
 concurrency:
-  group: scanner          # shared with the daily scan, so they never save at the same time
+  group: watch-${{ github.event_name }}
   cancel-in-progress: false
 
 jobs:
   watch:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 345
     steps:
       - uses: actions/checkout@v4
 
@@ -36,13 +38,21 @@ jobs:
           T212_API_SECRET: ${{ secrets.T212_API_SECRET }}
           PORTFOLIO_PASSPHRASE: ${{ secrets.PORTFOLIO_PASSPHRASE }}
           DASHBOARD_URL: https://${{ github.repository_owner }}.github.io/${{ github.event.repository.name }}/
-        run: python -m scanner.watch
-
-      - name: Save live prices
+          ONCE: ${{ github.event_name == 'workflow_dispatch' }}
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add docs/live.json docs/portfolio.enc.json data/watch_state.json 2>/dev/null || true
-          git diff --cached --quiet || git commit -m "Watch $(date -u +%H:%M)"
-          git pull --rebase -X theirs || true
-          git push
+          END=$(( $(date +%s) + 19800 ))
+          while true; do
+            # start from the newest version each time, so an evening scan or an upload is never overwritten
+            git fetch -q origin main && git reset -q --hard origin/main
+            timeout 300 python -m scanner.watch || echo "This check failed; trying again at the next one"
+            git add docs/live.json docs/portfolio.enc.json data/watch_state.json 2>/dev/null || true
+            if ! git diff --cached --quiet; then
+              git commit -q -m "Watch $(date -u +%H:%M)"
+              git push -q origin HEAD:main || { git pull -q --rebase -X ours origin main && git push -q origin HEAD:main; } || echo "Couldn't save; the next check will catch up"
+            fi
+            NOW=$(date -u +%-H%M)
+            if [ "$ONCE" = "true" ] || [ "$NOW" -ge 2110 ] || [ "$(date +%s)" -ge "$END" ]; then break; fi
+            sleep $(( 900 - $(date +%s) % 900 + 60 ))
+          done
