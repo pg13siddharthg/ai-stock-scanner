@@ -324,6 +324,7 @@ def run(args) -> pd.DataFrame:
         except Exception:
             pass
         pf = sleeve_core.manage(pf, etf, {sleeve_core.ETF: etf_px} if etf_px is not None else {})
+        pf = portfolio.carry_stop_hits(pf, prev_pf, hists)
         pf_lines = portfolio.alert_lines(pf)
         if passphrase:
             # a private daily record of the account value (for the goal tracker), carried inside the

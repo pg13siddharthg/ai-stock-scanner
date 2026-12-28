@@ -39,8 +39,9 @@ LIVE = Path("docs/live.json")
 MOVE_WATCHED, MOVE_ANY, MARKET_DROP = 4.0, 8.0, -2.0
 
 
-def live_prices(tickers: list[str]) -> dict[str, float]:
-    """Latest traded price for each ticker, from today's 15-minute bars. Runs quietly: the Actions log
+def live_prices(tickers: list[str]) -> tuple[dict[str, float], dict[str, float]]:
+    """Latest price and today's low for each ticker that has traded today, from 15-minute bars.
+    A market that hasn't opened gives nothing, so an old close is never shown as live. Runs quietly: the Actions log
     is public, so a holding's ticker must never be printed there."""
     import contextlib, io
     import yfinance as yf
@@ -53,18 +54,20 @@ def _live(yf, tickers):
 
     raw = yf.download(tickers, period="2d", interval="15m", group_by="ticker",
                       auto_adjust=True, threads=True, progress=False)
-    out = {}
+    out, lows, today = {}, {}, datetime.now(timezone.utc).date()
     for t in tickers:
         try:
-            s = (raw[t] if isinstance(raw.columns, pd.MultiIndex) else raw)["Close"].dropna()
-            if len(s):
-                out[t] = float(s.iloc[-1])
+            d = (raw[t] if isinstance(raw.columns, pd.MultiIndex) else raw).dropna(subset=["Close"])
+            d = d[[x.date() == today for x in d.index]]
+            if len(d):
+                out[t], lows[t] = float(d["Close"].iloc[-1]), float(d["Low"].min())
         except (KeyError, TypeError):
             pass
-    return out
+    return out, lows
 
 
-def check(latest: dict, prices: dict[str, float], holdings: dict, qqq_prev: float | None) -> list[dict]:
+def check(latest: dict, prices: dict[str, float], holdings: dict, qqq_prev: float | None,
+          lows: dict | None = None, bought_today: set = frozenset()) -> list[dict]:
     stocks = latest["stocks"]
     picks = {t for t, v in stocks.items() if v.get("top_pick")}
     watched = set(holdings) | picks
@@ -76,8 +79,10 @@ def check(latest: dict, prices: dict[str, float], holdings: dict, qqq_prev: floa
         p = round(p, 2)
         move = (p / s["close"] - 1) * 100
         who = "your holding" if t in holdings else "top pick" if t in picks else None
-        if who and p <= s["stop"]:
-            events.append({"key": f"{t}:stop", "text": f"🛑 {t} ({who}) hit its stop {s['stop']:g}: now {p:g} ({move:+.1f}% today)"})
+        low = p if t in bought_today else min(p, round((lows or {}).get(t, p), 2))
+        if who and low <= s["stop"]:
+            todo = " Sell it in Trading 212 if you still hold it." if t in holdings else ""
+            events.append({"key": f"{t}:stop", "text": f"🛑 {t} ({who}) hit its stop {s['stop']:g}: low {low:g}, now {p:g} ({move:+.1f}% today).{todo}"})
         elif t in holdings and p < s["sma20"] <= s["close"]:
             events.append({"key": f"{t}:sma20", "text": f"↘️ {t} (your holding) fell below its 20-day average {s['sma20']:g}: now {p:g}"})
         if who and abs(move) >= MOVE_WATCHED:
@@ -134,9 +139,9 @@ def run(args):
         import numpy as np
         rng = np.random.default_rng(0)
         prices = {t: v["close"] * (1 + rng.normal(0, 0.03)) for t, v in latest["stocks"].items()}
-        prices["QQQ"], qqq_prev = 97.0, 100.0
+        prices["QQQ"], qqq_prev, lows = 97.0, 100.0, {}
     else:
-        prices = live_prices(tickers)
+        prices, lows = live_prices(tickers)
         qqq_prev = latest.get("qqq_close")
         if qqq_prev is None:
             from .data import get_prices
@@ -151,7 +156,7 @@ def run(args):
             from . import core
             from .main import RENAMED
             from .portfolio import encrypt, refresh_intraday
-            pf = refresh_intraday(pf, live, latest, RENAMED, core.ETF, now.isoformat(timespec="minutes"), prices)
+            pf = refresh_intraday(pf, live, latest, RENAMED, core.ETF, now.isoformat(timespec="minutes"), prices, lows)
             pf_path.write_text(json.dumps(encrypt(pf, passphrase)))
             log.info("Portfolio refreshed from Trading 212")
         except Exception as e:
@@ -163,8 +168,9 @@ def run(args):
                    for t, p in prices.items() if t in latest["stocks"] and not latest["stocks"][t].get("private")},
     }))
 
-    events = check(latest, prices, holdings, qqq_prev)
     today = now.date().isoformat()
+    bought = {h["ticker"] for h in (pf or {}).get("holdings", []) if str(h.get("opened") or "")[:10] >= today}
+    events = check(latest, prices, holdings, qqq_prev, lows, bought)
     state = json.loads(STATE.read_text()) if STATE.exists() else {}
     import hashlib
     h_ = lambda k: hashlib.sha256((k + passphrase + today).encode()).hexdigest()[:16]  # no tickers in a public file

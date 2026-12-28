@@ -239,6 +239,13 @@ How to read it: a stock has one status. Green means a top pick inside its entry 
 
 If Yahoo's newest session goes missing, the scan keeps the previous results instead of replacing them with older prices.
 
+### Daytime checks
+While markets are open, the watch checks prices about every 15 minutes: your stops against the day's **low**, live prices, and your Trading 212 positions. An open page updates itself every 2 minutes. If prices are over 45 minutes old in market hours, a warning appears at the top.
+
+A stop that's touched stays "hit", even if the price recovers. The scanner is read-only and can't sell for you: put real stop orders on your swing trades in Trading 212.
+
+**Actions → Hourly watch → Run workflow** does one check straight away.
+
 ## Everyday use
 
 **Adding or removing stocks:** open `universe.csv` on GitHub, click the pencil icon, edit,

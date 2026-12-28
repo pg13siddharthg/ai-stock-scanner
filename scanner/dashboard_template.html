@@ -1219,7 +1219,7 @@ async function decryptPortfolio(blob, pass){
   const plain = await crypto.subtle.decrypt({name: "AES-GCM", iv: b64(blob.iv)}, key, b64(blob.data));
   return JSON.parse(new TextDecoder().decode(plain));
 }
-let PF_BLOB = null;
+let PF_BLOB = null, PF_PASS = "";
 async function portfolioSection(){
   const el = $("portfolio");
   if (!location.protocol.startsWith("http") || !window.crypto || !crypto.subtle) { el.innerHTML = ""; $("pfh").hidden = true; return; }
@@ -1234,6 +1234,7 @@ async function portfolioSection(){
   lockedView();
 }
 function lockedView(msg){
+  PF_PASS = "";
   // A real sign-in form, so Chrome's password manager offers to save the passphrase and can
   // fill it in with your fingerprint (Chrome: Password Manager > "Use biometric authentication").
   $("portfolio").innerHTML = `<div class="ecard"><p class="etext">Your Trading 212 positions are stored encrypted. Enter your passphrase to see them on this device.</p>
@@ -1252,7 +1253,7 @@ async function tryUnlock(pass, remember){
   try {
     const pf = await decryptPortfolio(PF_BLOB, pass);
     if (remember) { try { localStorage.setItem(PF_KEY, pass); } catch (e) {} }
-    renderPortfolio(pf); return true;
+    PF_PASS = pass; renderPortfolio(pf); return true;
   } catch (e) { lockedView("That passphrase didn't work."); return false; }
 }
 // ---------- your plan: three simple rules ----------
@@ -1401,7 +1402,20 @@ function optimiserCard(pf){
   $("optimiser").querySelectorAll("[data-del]").forEach(a => a.onclick = e => { e.preventDefault(); G.deposits.splice(+a.dataset.del, 1); saveGoal(G); renderPortfolio(pf); });
 }
 
+// If the price check is newer than the portfolio file (Trading 212 didn't answer), stops still count
+function withLive(pf){
+  if (!LIVE || new Date(LIVE.updated) <= new Date(pf.updated || pf.date + "T23:59:00Z")) return pf;
+  pf.holdings.forEach(h => {
+    const l = LIVE.prices[h.ticker];
+    if (!l || !h.stop || h.sleeve === "core") return;
+    h.stop_gap = h.stop / l.p - 1;
+    if (l.p <= h.stop && !h.stop_hit) Object.assign(h, {action: "exit", stop_hit: true, headline: `Hit its stop: now ${l.p}, stop ${h.stop}. The plan is to sell`,
+      reasons: ["The scanner can't sell for you: it only reads your account. If you still hold this, the sale is yours to make in Trading 212."]});
+  });
+  return pf;
+}
 function renderPortfolio(pf){
+  withLive(pf);
   try { actionPlan(pf, {...defGoal(pf), ...(loadGoal() || {})}); } catch (e) { console.error("plan", e); }
   const g = v => (v < 0 ? "−£" : "£") + Math.abs(Math.round(v)).toLocaleString();
   const pc = (v, d = 1) => `${v >= 0 ? "+" : ""}${(v * 100).toFixed(d)}%`;
@@ -1415,7 +1429,7 @@ function renderPortfolio(pf){
       ${PLAN && PLAN[h.ticker] ? `<div class="verdict v-${PLAN[h.ticker].s}">📋 Today's plan: ${esc(PLAN[h.ticker].text)}</div>` : ""}
       <div class="pgrid"><span>Value</span><b>${g(h.value)} <small>(${Math.round(h.weight * 100)}% of portfolio)</small></b>
         <span>Profit/loss</span><b class="${h.pnl >= 0 ? "up" : "dn"}">${g(h.pnl)} <small>(${pc(h.pnl_pct)})</small></b>
-        ${h.stop ? `<span>Stop</span><b>${px(r, h.stop)} <small>(${h.stop_kind}, ${h.stop_gap >= 0 ? "already broken" : pc(h.stop_gap) + " away"})</small></b>` : ""}
+        ${h.stop ? `<span>Stop</span><b>${px(r, h.stop)} <small>(${h.stop_kind}, ${h.stop_hit ? "hit" : h.stop_gap >= 0 ? "already broken" : pc(h.stop_gap) + " away"})</small></b>` : ""}
         ${h.lock_armed ? `<span>Best gain</span><b>${pc(h.peak_gain_pct)} <small>(given back ${Math.round(Math.max(0, h.giveback) * 100)}%; warns at 15%, sells at 20%)</small></b>` : ""}
         ${h.signal ? `<span>Scanner signal</span><b>${esc(h.signal)}</b>` : ""}</div>
       <ul class="tlist">${h.reasons.map(x => `<li>${esc(x)}</li>`).join("")}</ul></div>`;
@@ -1475,7 +1489,7 @@ async function loadLive(){
     if (!res.ok) return;
     const L = await res.json();
     if (L.scan_date !== meta.run_date) return;   // prices from before the latest scan
-    LIVE = L;
+    LIVE = L; staleBar();
     const t = new Date(L.updated).toLocaleTimeString("en-GB", {hour: "2-digit", minute: "2-digit"});
     LIVE_T = t;
     $("livenote").textContent = `Prices updated ${t} (your time) by the hourly watch. Scores update after the evening scan.`;
@@ -1582,7 +1596,44 @@ safe("header", header); safe("today", todayCard); safe("settings", settingsCard)
 safe("picks", picks); safe("core", coreSection); safe("chips", chips); safe("best", best);
 safe("lab", () => { const h = labCard(); $("labsec").innerHTML = h || `<div class="nopick">The strategy lab fills in after the next monthly research run.</div>`; });
 safe("engine", engineSection); safe("mycalls", myCalls); safe("controls", controls); safe("list", () => list());
-loadLive(); portfolioSection();
+// ---- keep an open page in step with the checks: look for new prices every 2 minutes and on return ----
+let CHECKED = "";
+function staleBar(){
+  let el = $("stalebar");
+  if (!el) { el = document.createElement("div"); el.id = "stalebar"; el.className = "note"; el.style.margin = "0 0 10px"; document.querySelector(".wrap").prepend(el); }
+  const p = Object.fromEntries(new Intl.DateTimeFormat("en-GB", {timeZone: "Europe/London", weekday: "short", hour: "2-digit", minute: "2-digit", hour12: false}).formatToParts(new Date()).map(x => [x.type, x.value]));
+  const hm = +p.hour * 100 + +p.minute, open = !["Sat", "Sun"].includes(p.weekday) && hm >= 830 && hm <= 2100;
+  const last = CHECKED ? new Date(CHECKED) : null, min = last ? Math.round((Date.now() - last) / 6e4) : 1e9;
+  const today = last && last.toDateString() === new Date().toDateString();
+  el.hidden = !open || min <= 45;
+  if (!el.hidden) el.textContent = (today ? `Prices here are ${min >= 60 ? `${Math.floor(min / 60)} h ` : ""}${min % 60} min old.` : "No price check has run yet today.") + " A stop may have been hit since. Check Trading 212 before relying on this page.";
+}
+const reading = () => { const e = document.querySelector("#list .item.open"), p = $("pane"), t = p && p.querySelector(".tabs button.on");
+  return e || document.activeElement === $("q") || (p && location.hash.startsWith("#explore") && (p.scrollTop > 0 || (t && t.dataset.tab !== "sig"))); };
+async function refreshNow(){
+  if (document.hidden || !location.protocol.startsWith("http")) return;
+  try {
+    const L = await (await fetch("live.json", {cache: "no-store"})).json();
+    CHECKED = L.updated;
+    if (L.scan_date > meta.run_date && !reading()) {       // a newer full scan is out: load it once
+      let done = ""; try { done = sessionStorage.getItem("aiscan-rl"); sessionStorage.setItem("aiscan-rl", L.scan_date); } catch (e) { done = L.scan_date; }
+      if (done !== L.scan_date) { location.reload(); return; }
+    }
+    if (L.scan_date === meta.run_date && (!LIVE || L.updated !== LIVE.updated)) {
+      LIVE = L; LIVE_T = new Date(L.updated).toLocaleTimeString("en-GB", {hour: "2-digit", minute: "2-digit"});
+      if ($("livenote")) $("livenote").textContent = `Prices updated ${LIVE_T} (your time). Scores update after the evening scan.`;
+      if (!reading()) { picks(); list(); }
+    }
+    if (PF_PASS && !$("portfolio").contains(document.activeElement)) {
+      const b = await (await fetch("portfolio.enc.json", {cache: "no-store"})).json();
+      if (JSON.stringify(b) !== JSON.stringify(PF_BLOB)) { const pf = await decryptPortfolio(b, PF_PASS); PF_BLOB = b; if (PF_PASS && !reading()) renderPortfolio(pf); }
+    }
+  } catch (e) {}
+  staleBar();
+}
+setInterval(refreshNow, 120000);
+document.addEventListener("visibilitychange", refreshNow);
+loadLive(); portfolioSection(); setTimeout(refreshNow, 4000);
 if ("serviceWorker" in navigator && location.protocol === "https:") navigator.serviceWorker.register("sw.js");
 </script>
 </body>

@@ -8,6 +8,7 @@ best in the trade plan test (see the Learning engine section).
 
 Priority of actions: Exit > Trim > Add > Hold. Earnings warnings are added to any of them.
 """
+import re
 import base64
 import json
 import logging
@@ -134,7 +135,7 @@ def manage(t212: dict, df: pd.DataFrame, hists: dict[str, pd.DataFrame], plan: d
             headline = "Nothing to do"
             if pnl_pct <= 0 and r["signal"] in (BUY, TIGHT, WATCH):
                 reasons.append("Rule: never add to a losing position, however good the chart looks.")
-            if r.get("buy_below"):
+            elif r.get("buy_below"):          # only useful when adding is allowed at all
                 reasons.append(f"Stretched: wait for it to drop below {r['buy_below']:g} before adding.")
 
         if armed and close <= warn_lvl and action != "exit":
@@ -167,6 +168,7 @@ def manage(t212: dict, df: pd.DataFrame, hists: dict[str, pd.DataFrame], plan: d
         "risk_to_stops": round(risk_total, 2), "risk_pct": round(risk_total / total, 4),
         "ai_share": round(ai_share, 4), "categories": cats, "warnings": warnings,
         "earnings": earnings, "holdings": out,
+        "bar": max((h_.index[-1] for h_ in hists.values() if len(h_)), default=pd.Timestamp(today)).date().isoformat(),
         "stops": {h["ticker"]: h.get("stop") for h in out if h.get("stop")},
     }
 
@@ -220,8 +222,45 @@ def alert_lines(pf: dict) -> list[str]:
     return lines
 
 
+def mark_stop_hit(h: dict, low: float) -> None:
+    """The stop was touched: from here on every part of the card says the same thing."""
+    stop = h["stop"]
+    h.update({"action": "exit", "stop_hit": True, "stop_hit_at": round(low, 4),
+              "headline": f"Hit its stop: fell to {low:,.2f}, stop {stop:,.2f}. The plan is to sell",
+              "reasons": ["The scanner can't sell for you: it only reads your account. If you still hold this, "
+                          "the sale is yours to make in Trading 212.",
+                          "A price that recovers after touching the stop doesn't cancel it. The trade plan was tested that way."]})
+    h.pop("pain_warning", None)
+
+
+def carry_stop_hits(pf: dict, prev: dict, hists: dict) -> dict:
+    """Evening scan: a stop touched during the day stays hit, even if the close recovered or the
+    daytime checks never ran. Uses the stops that were in force before this scan."""
+    old = {h["ticker"]: h for h in prev.get("holdings", [])}
+    since = pd.Timestamp(prev.get("bar") or prev.get("date") or "2100-01-01")
+    for h in pf["holdings"]:
+        o = old.get(h["ticker"])
+        if not o or not o.get("stop") or h.get("sleeve") == "core" or o.get("opened") != h.get("opened"):
+            continue
+        low = o.get("stop_hit_at")
+        hist = hists.get(h["ticker"])
+        if low is None and hist is not None:
+            bars = hist[(hist.index > since) & (hist.index.strftime("%Y-%m-%d") > str(h.get("opened") or "")[:10])]
+            if len(bars) and float(bars["Low"].min()) <= o["stop"]:
+                low = float(bars["Low"].min())
+        if low is not None:
+            h["stop"] = o["stop"]
+            if h.get("close"):
+                h["stop_gap"] = round(h["stop"] / h["close"] - 1, 4)
+            mark_stop_hit(h, low)
+    order = {"exit": 0, "trim": 1, "add": 2, "hold": 3}
+    pf["holdings"].sort(key=lambda x: (order.get(x["action"], 3), -x["value"]))
+    pf["stops"] = {h["ticker"]: h.get("stop") for h in pf["holdings"] if h.get("stop")}
+    return pf
+
+
 def refresh_intraday(pf: dict, live: dict, latest: dict, renamed: dict, core_etf: str, now_iso: str,
-                     yahoo: dict | None = None) -> dict:
+                     yahoo: dict | None = None, lows: dict | None = None) -> dict:
     """Hourly: bring last night's portfolio up to date with Trading 212 (positions, prices, cash).
 
     Stops, signals and headlines stay from the evening scan, which has the full price history.
@@ -252,10 +291,17 @@ def refresh_intraday(pf: dict, live: dict, latest: dict, renamed: dict, core_etf
                   "value": round(p["value"], 2), "pnl": round(p["pnl"], 2), "pnl_pct": round(pnl_pct, 4),
                   "weight": round(p["value"] / total, 4)})
         stop, px = h.get("stop"), (yahoo or {}).get(t)
-        if stop and px and px <= stop and h.get("action") != "exit":
-            h["action"] = "exit"
-            h["headline"] = f"Below its stop now ({px:,.2f} vs {stop:,.2f}): the trade idea has failed"
-            h["intraday_stop"] = True
+        if stop and px and h.get("sleeve") != "core":
+            h["stop_gap"] = round(stop / px - 1, 4)
+            # today's low counts too, so a dip between two checks isn't missed (not for shares bought today:
+            # the low may have come before you bought)
+            low = px if str(p.get("opened") or "")[:10] >= now_iso[:10] else min(px, (lows or {}).get(t) or px)
+            if low <= stop and not h.get("stop_hit"):
+                mark_stop_hit(h, low)
+            elif not h.get("stop_hit"):
+                h["reasons"] = [re.sub(r"^Stop ([\d,.]+) \([^)]*\); (held \d+ trading days); .*$",
+                                       lambda m: f"Stop {m[1]} ({stop / px - 1:+.1%} from the {px:,.2f} price at the last check); {m[2]}.", x)
+                                for x in h.get("reasons", [])]
         out.append(h)
     order = {"exit": 0, "trim": 1, "add": 2, "hold": 3}
     out.sort(key=lambda x: (order.get(x["action"], 3), -x["value"]))
