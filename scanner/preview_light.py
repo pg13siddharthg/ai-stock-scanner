@@ -215,7 +215,7 @@ item = function(r){
       ${logo(r.ticker)}
       <div style="min-width:0"><div class="rowt">${esc(r.company)}</div>
         <div class="rowc">${esc(r.ticker.replace(/\.L$/, ""))}<span class="mkt"> · ${r.market}</span> · score <b style="color:var(--ink)">${sgn(r.composite)}</b></div>
-        <div class="rows">${esc(r.signal)}${r.top_pick ? ' <span class="up">· top pick</span>' : ""}</div></div>
+        <div class="rows">${esc(callOf(r))}${buyable(r) ? ' <span class="up">· top pick</span>' : ""}</div></div>
       ${mini(r.spark) || "<span></span>"}
       <div class="rowr ${l ? "" : "old"}"><b>${px(r, l ? l.p : r.close)}</b>${chg(l ? l.chg : r.chg_1d)}<div class="ft">${l ? `live ${LIVE_T}` : `close ${fmtDate(r.last_bar)}`}</div></div>
     </div>

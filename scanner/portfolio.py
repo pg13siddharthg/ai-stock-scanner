@@ -255,6 +255,9 @@ def carry_stop_hits(pf: dict, prev: dict, hists: dict) -> dict:
             mark_stop_hit(h, low)
     order = {"exit": 0, "trim": 1, "add": 2, "hold": 3}
     pf["holdings"].sort(key=lambda x: (order.get(x["action"], 3), -x["value"]))
+    # sold after the prices in this scan: still waiting for a fresh score
+    held = {h["ticker"] for h in pf["holdings"]}
+    pf["sold"] = [s for s in prev.get("sold", []) if s["ticker"] not in held and s["date"] > pf.get("bar", "")]
     pf["stops"] = {h["ticker"]: h.get("stop") for h in pf["holdings"] if h.get("stop")}
     return pf
 
@@ -303,6 +306,11 @@ def refresh_intraday(pf: dict, live: dict, latest: dict, renamed: dict, core_etf
                                        lambda m: f"Stop {m[1]} ({stop / px - 1:+.1%} from the {px:,.2f} price at the last check); {m[2]}.", x)
                                 for x in h.get("reasons", [])]
         out.append(h)
+    # sold since the last evening scan: last night's score is out of date for you, so no buy until the next scan
+    held = {h["ticker"] for h in out}
+    sold = {s["ticker"]: s["date"] for s in pf.get("sold", [])}
+    sold.update({t: now_iso[:10] for t, h in old.items() if t not in held and h.get("sleeve") != "core"})
+    pf["sold"] = [{"ticker": t, "date": d} for t, d in sorted(sold.items()) if t not in held]
     order = {"exit": 0, "trim": 1, "add": 2, "hold": 3}
     out.sort(key=lambda x: (order.get(x["action"], 3), -x["value"]))
     cats = {}

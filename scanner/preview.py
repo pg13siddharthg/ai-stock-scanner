@@ -270,7 +270,8 @@ function missing(r){
 function status(r){
   const mine = PLAN && PLAN[r.ticker], inPlan = mine && mine.s === "buy", c = ceilingOf(r), l = liveOf(r), p = l ? l.p : r.close;
   const at = `Based on the ${l ? `live price at ${LIVE_T}` : `close on ${fmtDate(r.last_bar)}`}.`;
-  if (mine && mine.s === "sell") return {c: "r", t: "In your plan: sell", w: "", at};
+  const o = ownOf(r.ticker);
+  if (o) return {c: {sell: "r", trim: "a", add: "g"}[o] || "n", t: {sell: "You own it: sell", trim: "You own it: trim", add: "You own it: add on a dip", hold: "You own it: hold", sold: "Just sold: wait for a fresh evening scan"}[o], w: mine ? esc(mine.text) : "", at};
   if (!r.top_pick && !inPlan) {
     if (r.signal === "🟢 Buy setup") return {c: "n", hyp: 1, t: "Passes the checks, but not a top pick today", w: r.gate_note ? esc(r.gate_note) + "." : "Today's limit on top picks is already used.", at};
     return {c: "n", hyp: 1, t: `${sigName(r.signal)}: entry conditions not met`, w: missing(r), at};
@@ -300,8 +301,8 @@ const _item = item;
 item = function(r){
   const h = _item(r), i = h.indexOf('<div class="main">'), j = h.indexOf('<div class="detail">') + 20;
   return h.slice(0, i) + `<div class="main">
-      <div style="min-width:0"><div class="rowt">${esc(r.ticker)} <span class="mk">${r.market}</span>${r.top_pick ? '<span class="tag ok">top pick</span>' : ""}</div>
-        <div class="rowc">${esc(r.company)}</div><div class="rows">${esc(r.signal)}${r.change && r.change !== "top_in" && CHG[r.change] ? ` <span class="ft">· ${esc(CHG[r.change][1])}</span>` : ""}</div>
+      <div style="min-width:0"><div class="rowt">${esc(r.ticker)} <span class="mk">${r.market}</span>${buyable(r) ? '<span class="tag ok">top pick</span>' : ""}</div>
+        <div class="rowc">${esc(r.company)}</div><div class="rows">${esc(callOf(r))}${r.change && r.change !== "top_in" && CHG[r.change] && !ownOf(r.ticker) ? ` <span class="ft">· ${esc(CHG[r.change][1])}</span>` : ""}</div>
         <div class="rowp">${priceHTML(r)}</div></div>
       ${mini(r.spark) || "<span></span>"}
       <div class="rowk"><b>${sgn(r.composite)}</b><div class="ft">Fund ${sgn(r.fund_score)}<br>Tech ${sgn(r.tech_score)}</div></div>
@@ -439,7 +440,7 @@ reliability();
 
 // Today: opportunities at a glance (the full plan, workings and evidence open in Explore)
 picks = function(){
-  const ps = rows.filter(r => r.top_pick).sort((a, b) => b.composite - a.composite);
+  const ps = rows.filter(buyable).sort((a, b) => b.composite - a.composite);
   if (!ps.length) { $("picks").innerHTML = `<div class="nopick">No stock passed every check today. That's normal: no trade is better than a weak one.</div>`; return; }
   const ch = Object.fromEntries(((meta.changes || {}).items || []).map(i => [i.ticker, i.kind]));
   $("picks").innerHTML = `<div class="ecard opps">${ps.map(r => { const s = status(r);

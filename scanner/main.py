@@ -338,7 +338,7 @@ def run(args) -> pd.DataFrame:
     elif t212_error:
         pf_lines = ["📌 YOUR PORTFOLIO", f"⚠️ Couldn't read Trading 212: {t212_error}"]
     if pf_lines:
-        holdings = {"_lines": pf_lines}
+        holdings = {"_lines": pf_lines, "_owned": [h["ticker"] for h in pf["holdings"]] if t212_data else []}
     weekly = args.weekly or today.weekday() == 4  # Friday evening: weekly wrap
     topic = os.environ.get("NTFY_TOPIC")
     if topic and not args.no_alert:

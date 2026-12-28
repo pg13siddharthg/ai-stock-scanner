@@ -239,6 +239,18 @@ How to read it: a stock has one status. Green means a top pick inside its entry 
 
 If Yahoo's newest session goes missing, the scan keeps the previous results instead of replacing them with older prices.
 
+### One answer per stock
+
+The score answers "is this attractive to someone who doesn't own it?". Your plan answers "what should you do
+with yours?". Those can differ, so there is one order of priority, used by every page and alert once your
+portfolio is unlocked:
+
+1. **You own it:** your plan decides (sell, trim, hold or add). No buy plan or top-pick star is shown.
+2. **You just sold it:** wait. It needs a fresh evening scan before it can be a buy again (the paper trades work this way too).
+3. **Neither:** the stock's score decides.
+
+The public scores, paper trades and forward tests don't change: they never see your holdings.
+
 ### Daytime checks
 While markets are open, the watch checks prices about every 15 minutes: your stops against the day's **low**, live prices, and your Trading 212 positions. An open page updates itself every 2 minutes. If prices are over 45 minutes old in market hours, a warning appears at the top.
 

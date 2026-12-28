@@ -72,11 +72,16 @@ def _line(r) -> str:
 def alert_text(df: pd.DataFrame, meta: dict, holdings: dict | None = None) -> tuple[str, str]:
     """(title, body) for the phone notification. Kept short on purpose."""
     d = date.fromisoformat(meta["run_date"]).strftime("%-d %b")
+    # one answer per stock: anything you own is covered by your portfolio lines, never by a buy list
+    owned = set((holdings or {}).get("_owned", []))
+    all_picks, everything = df[df["top_pick"]], df
+    df = df[~df["ticker"].isin(owned)]
     picks = df[df["top_pick"]]
     buys = df[(df["signal"] == BUY) & ~df["top_pick"]]
     tight = df[df["signal"] == TIGHT]
     earn = df[df["signal"] == EARN]
     exits = df[df["signal"] == EXIT]
+    df = everything
     ch = (meta.get("changes") or {}).get("items", [])
     new_tops = [i for i in ch if i["kind"] == "top_in"]
     if new_tops:
@@ -109,7 +114,7 @@ def alert_text(df: pd.DataFrame, meta: dict, holdings: dict | None = None) -> tu
         if ch:
             lines.append("🆕 WHAT CHANGED SINCE LAST SCAN")
             icon = {"top_in": "⭐", "up": "⬆️", "top_out": "↘️", "down": "⬇️", "earnings": "⚠️", "new": "➕"}
-            lines += [f"{icon[i['kind']]} {i['text']}" for i in ch[:8]]
+            lines += [f"{icon[i['kind']]} {i['text']}{' (yours: see your plan above)' if i.get('ticker') in owned else ''}" for i in ch[:8]]
             if len(ch) > 8:
                 lines.append(f"…and {len(ch) - 8} more on the dashboard")
         else:
@@ -122,10 +127,11 @@ def alert_text(df: pd.DataFrame, meta: dict, holdings: dict | None = None) -> tu
         if meta.get("pause_reason"):
             lines.append(f"Top picks paused: {meta['pause_reason']}.")
         else:
-            lines.append("No stock passed every check today. No trade is better than a weak one.")
+            lines.append("Today's top picks are all stocks you own: follow your plan above." if len(all_picks) else
+                         "No stock passed every check today. No trade is better than a weak one.")
     if len(buys):
         lines.append("🟢 Other buy setups: " + ", ".join(buys["ticker"].head(6)))
-    near = df[df["buy_below"].notna()] if "buy_below" in df else df.iloc[0:0]
+    near = df[df["buy_below"].notna() & ~df["ticker"].isin(owned)] if "buy_below" in df else df.iloc[0:0]
     if len(near):
         lines.append("📍 Strong but stretched, buy below: " + ", ".join(
             f"{r.ticker} < {r.buy_below:g}{'p' if r.currency == 'GBp' else ''}" for r in near.head(6).itertuples()))

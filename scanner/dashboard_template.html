@@ -309,6 +309,26 @@ function pillClass(s){
 }
 const pill = s => `<span class="pill ${pillClass(s)}">${esc(s)}</span>`;
 
+// ---- one answer per stock ----
+// The score answers "is this attractive to someone who doesn't own it?". Your plan answers "what should
+// you do with yours?". Once your portfolio is unlocked, your plan always wins, on every page:
+// your position > just sold > the stock's score. Every list, label and buy plan asks callOf(); none decides alone.
+let PLAN = null, SOLD = {}, OWNED = {};
+const OWN = {sell: "🔴 Yours: sell", trim: "🟡 Yours: trim", add: "🟢 Yours: add", hold: "⚪ Yours: hold", sold: "⚪ Just sold: wait"};
+function ownOf(t){
+  if (!PLAN) return null;
+  if (OWNED[t]) { const v = PLAN[t] || {}; return v.s === "sell" ? (OWNED[t] === "exit" ? "sell" : "trim") : v.s === "buy" ? "add" : "hold"; }
+  return SOLD[t] ? "sold" : null;
+}
+const callOf = r => OWN[ownOf(r.ticker)] || r.signal;
+const buyable = r => r.top_pick && !ownOf(r.ticker);
+const plainSig = s => String(s || "").replace(/^[^A-Za-z]+/, "");
+function ownNote(r){
+  const o = ownOf(r.ticker); if (!o) return "";
+  return `<div class="note">${o === "sold" ? "You've just sold this. It needs a fresh evening scan before it can be a buy again, the same way the paper trades work."
+    : "You own this, so your plan above decides, not the score."} For someone who doesn't own it, the score says ${esc(plainSig(r.signal))}. No buy plan is shown, so the two can't be mixed up.</div>`;
+}
+
 function compBar(v){
   const pct = Math.min(Math.abs(v) / 10, 1) * 50;
   const col = v >= 0 ? "var(--green)" : "var(--red)";
@@ -340,8 +360,8 @@ function header(){
 
 function chips(){
   const counts = {};
-  rows.forEach(r => counts[r.signal] = (counts[r.signal] || 0) + 1);
-  $("chips").innerHTML = ORDER.filter(s => counts[s]).map(s =>
+  rows.forEach(r => counts[callOf(r)] = (counts[callOf(r)] || 0) + 1);
+  $("chips").innerHTML = [...Object.values(OWN), ...ORDER].filter(s => counts[s]).map(s =>
     `<button class="chip ${state.sig === s ? "on" : ""}" data-s="${esc(s)}">${esc(s)}<b>${counts[s]}</b></button>`).join("");
   $("chips").querySelectorAll(".chip").forEach(b => b.onclick = () => {
     state.sig = state.sig === b.dataset.s ? "" : b.dataset.s;
@@ -360,7 +380,7 @@ function best(){
     <div class="bcard" data-t="${esc(r.ticker)}">
       <div class="cat">${esc(r.category)}</div>
       <div class="tk">${esc(r.ticker)}<span class="mk">${r.market}</span></div>
-      <div class="row"><span class="ft">Composite <b style="color:var(--ink)">${sgn(r.composite)}</b></span>${pill(r.signal)}</div>
+      <div class="row"><span class="ft">Composite <b style="color:var(--ink)">${sgn(r.composite)}</b></span>${pill(callOf(r))}</div>
     </div>`).join("");
   $("best").querySelectorAll(".bcard").forEach(c => c.onclick = () => {
     state.q = c.dataset.t; $("q").value = c.dataset.t; state.cat = ""; $("cat").value = ""; state.sig = ""; chips(); list(true);
@@ -1010,12 +1030,12 @@ function item(r){
   <div class="item" data-t="${esc(r.ticker)}">
     <div class="main">
       <div class="rank">${r.rank_overall}</div>
-      <div class="name"><div class="tk">${r.top_pick ? `<span class="star">★</span>` : ""}${esc(r.ticker)}<span class="mk">${r.market}</span>${LIVE && LIVE.prices[r.ticker] ? `<span class="livechip ${LIVE.prices[r.ticker].chg >= 0 ? "up" : "dn"}">${sgn(LIVE.prices[r.ticker].chg)}% live</span>` : ""}${r.change && CHG[r.change] ? `<span class="chg">${CHG[r.change][0]} ${CHG[r.change][1]}</span>` : ""}</div><div class="co">${esc(r.company)} · ${esc(r.category)}</div></div>
+      <div class="name"><div class="tk">${buyable(r) ? `<span class="star">★</span>` : ""}${esc(r.ticker)}<span class="mk">${r.market}</span>${LIVE && LIVE.prices[r.ticker] ? `<span class="livechip ${LIVE.prices[r.ticker].chg >= 0 ? "up" : "dn"}">${sgn(LIVE.prices[r.ticker].chg)}% live</span>` : ""}${r.change && CHG[r.change] && !ownOf(r.ticker) ? `<span class="chg">${CHG[r.change][0]} ${CHG[r.change][1]}</span>` : ""}</div><div class="co">${esc(r.company)} · ${esc(r.category)}</div></div>
       <div class="price">${LIVE && LIVE.prices[r.ticker]
         ? `${px(r, LIVE.prices[r.ticker].p)}<br><span class="${LIVE.prices[r.ticker].chg >= 0 ? "up" : "dn"}">${sgn(LIVE.prices[r.ticker].chg)}%</span> <span class="ft">live</span>`
         : `${px(r, r.close)}<br><span class="${r.chg_1d >= 0 ? "up" : "dn"}">${sgn(r.chg_1d)}%</span>`}</div>
       <div class="comp"><span class="num">${sgn(r.composite)} <span class="ft ftm">Fund ${sgn(r.fund_score)} · Tech ${sgn(r.tech_score)} · #${r.rank_category} in category</span></span>${compBar(r.composite)}</div>
-      <div class="sig">${pill(r.signal)}<span class="ft">Fund ${sgn(r.fund_score)} · Tech ${sgn(r.tech_score)} · #${r.rank_category} in category</span></div>
+      <div class="sig">${pill(callOf(r))}<span class="ft">Fund ${sgn(r.fund_score)} · Tech ${sgn(r.tech_score)} · #${r.rank_category} in category</span></div>
     </div>
     <div class="detail">
       <div class="tabs"><button class="on" data-tab="sig">Signal &amp; rationale</button><button data-tab="wk">Workings</button><button data-tab="fun">Fundamentals</button><button data-tab="tv">Live chart</button><button data-tab="tvf">Live financials</button></div>
@@ -1168,6 +1188,7 @@ function liveStatus(r){
 }
 
 function tradePlan(r){
+  if (ownOf(r.ticker)) return ownNote(r);
   const buyish = ["🟢 Buy setup", "🟡 Tight-stop trade", "🟡 Watch"].includes(r.signal) || r.top_pick;
   if (!buyish || !r.atr) return "";
   const entryMax = r.close + (meta.ceiling_atr || 0.25) * r.atr, risk = r.close - r.stop, E = r.evidence || {};
@@ -1233,8 +1254,16 @@ async function portfolioSection(){
   if (saved) { if (await tryUnlock(saved, false)) return; }
   lockedView();
 }
+// redraw everything that shows a call, after your plan appears, changes or is locked away
+function relist(){
+  if (Object.values(OWN).includes(state.sig) && !rows.some(r => callOf(r) === state.sig)) state.sig = "";
+  const n = $("livenote") && $("livenote").textContent;
+  safe("today", todayCard); if (n && $("livenote")) $("livenote").textContent = n;
+  safe("chips", chips); safe("best", best); picks(); list();
+}
 function lockedView(msg){
   PF_PASS = "";
+  if (PLAN) { PLAN = null; SOLD = {}; OWNED = {}; safe("relist", relist); }
   // A real sign-in form, so Chrome's password manager offers to save the passphrase and can
   // fill it in with your fingerprint (Chrome: Password Manager > "Use biometric authentication").
   $("portfolio").innerHTML = `<div class="ecard"><p class="etext">Your Trading 212 positions are stored encrypted. Enter your passphrase to see them on this device.</p>
@@ -1274,13 +1303,14 @@ function goalNumbers(pf, G){
   return {deposits, gain, target, progress: target > 0 ? gain / target : 0, drawdown: 1 - pf.total / peak};
 }
 
-let PLAN = null;
 function actionPlan(pf, G){
   const E = pf.total, cap = (G.cap_pct ?? 40) / 100, coreT = Math.min(cap, (G.core_pct ?? 25) / 100), swingB = Math.max(0, cap - coreT);
   const risk = (SET.risk || 1) / 100, ETF = meta.core_etf || {}, er = {currency: "GBP", ticker: ETF.ticker};
   const coreH = pf.holdings.filter(h => h.sleeve === "core"), swingH = pf.holdings.filter(h => h.sleeve !== "core");
   let cash = pf.cash, coreV = coreH.reduce((a, h) => a + h.value, 0), swingV = swingH.reduce((a, h) => a + h.value, 0);
   const core0 = coreV, swing0 = swingV, A = [], skipped = [], V = {}, held = new Set(pf.holdings.map(h => h.ticker));
+  SOLD = Object.fromEntries((pf.sold || []).filter(s => !held.has(s.ticker)).map(s => [s.ticker, s.date]));
+  OWNED = Object.fromEntries(pf.holdings.map(h => [h.ticker, h.action]));
   const roomCap = () => cap * E - coreV - swingV;
   // 1. sells first (swing exits and trims from the position manager)
   swingH.filter(h => h.action === "exit" || h.action === "trim").forEach(h => {
@@ -1316,7 +1346,7 @@ function actionPlan(pf, G){
   if (meta.swing_paused) {
     A.push({icon: "⏸️", title: "Swing trading paused", why: `The live paper record is ${sgn((meta.paper || {}).avg_r)}R on average after ${(meta.paper || {}).closed} trades, so swing trades haven't earned their place yet. Sells still apply.`});
   } else {
-    const ideas = rows.filter(r => r.top_pick && !held.has(r.ticker)).sort((a, b) => b.composite - a.composite)
+    const ideas = rows.filter(r => r.top_pick && !held.has(r.ticker) && !SOLD[r.ticker]).sort((a, b) => b.composite - a.composite)
       .map(r => ({r, t: r.ticker, k: "new", perShare: toGBP(r, r.close - r.stop), price: toGBP(r, r.close)}))
       .concat(swingH.filter(h => h.action === "add").map(h => { const r = rows.find(x => x.ticker === h.ticker) || {...h, currency: h.currency};
         return {r, h, t: h.ticker, k: "add", perShare: toGBP(r, h.close - h.stop), price: toGBP(r, h.close)}; }));
@@ -1431,7 +1461,7 @@ function renderPortfolio(pf){
         <span>Profit/loss</span><b class="${h.pnl >= 0 ? "up" : "dn"}">${g(h.pnl)} <small>(${pc(h.pnl_pct)})</small></b>
         ${h.stop ? `<span>Stop</span><b>${px(r, h.stop)} <small>(${h.stop_kind}, ${h.stop_hit ? "hit" : h.stop_gap >= 0 ? "already broken" : pc(h.stop_gap) + " away"})</small></b>` : ""}
         ${h.lock_armed ? `<span>Best gain</span><b>${pc(h.peak_gain_pct)} <small>(given back ${Math.round(Math.max(0, h.giveback) * 100)}%; warns at 15%, sells at 20%)</small></b>` : ""}
-        ${h.signal ? `<span>Scanner signal</span><b>${esc(h.signal)}</b>` : ""}</div>
+        ${h.signal ? `<span>Stock's score</span><b style="font-weight:500">${h.composite != null ? sgn(h.composite) + " " : ""}<small>(${esc(plainSig(h.signal))}, for people who don't own it. Your plan above comes first)</small></b>` : ""}</div>
       <ul class="tlist">${h.reasons.map(x => `<li>${esc(x)}</li>`).join("")}</ul></div>`;
   }).join("");
   $("portfolio").innerHTML = `<div class="ecard">
@@ -1446,7 +1476,7 @@ function renderPortfolio(pf){
     <div id="optimiser"></div>
     <div class="pfh-list">${hs}</div>`;
   safe("optimiser", () => optimiserCard(pf));
-  safe("relist", () => { picks(); list(); });
+  safe("relist", relist);
   $("pf-lock").onclick = e => { e.preventDefault(); try { localStorage.removeItem(PF_KEY); } catch (x) {} lockedView(); };
   $("portfolio").querySelectorAll(".tk[data-t]").forEach(t => t.onclick = () => {
     state.q = t.dataset.t; $("q").value = t.dataset.t; state.cat = ""; $("cat").value = ""; state.sig = ""; chips(); list(true);
@@ -1457,7 +1487,7 @@ function renderPortfolio(pf){
 // ---------- today in 30 seconds ----------
 function todayCard(){
   const m = meta.mood || {}, icon = {"risk-on":"☀️", "neutral":"⛅", "risk-off":"🌧️"}[m.state] || "";
-  const tops = rows.filter(r => r.top_pick).map(r => r.ticker);
+  const tops = rows.filter(buyable).map(r => r.ticker);
   const ch = (meta.changes || {}).items || [];
   const earn = rows.filter(r => r.signal.startsWith("⚠")).map(r => r.ticker);
   let action;
@@ -1524,7 +1554,7 @@ function coreSection(){
 }
 
 function picks(){
-  const ps = rows.filter(r => r.top_pick).sort((a,b) => b.composite - a.composite);
+  const ps = rows.filter(buyable).sort((a,b) => b.composite - a.composite);
   if (!ps.length) { $("picks").innerHTML = `<div class="nopick">No stock passed every check today. That's normal: no trade is better than a weak one. The best candidates are still ranked below.</div>`; return; }
   $("picks").innerHTML = `<div class="picks">${ps.map(r => `
     <div class="pick" data-t="${esc(r.ticker)}">
@@ -1548,7 +1578,7 @@ function list(openFirst){
   const q = state.q.trim().toLowerCase();
   let rs = rows.filter(r =>
     (!state.mkt || r.market === state.mkt) && (!state.cat || r.category === state.cat) &&
-    (!state.sig || r.signal === state.sig) &&
+    (!state.sig || callOf(r) === state.sig) &&
     (!q || r.ticker.toLowerCase().includes(q) || r.company.toLowerCase().includes(q)));
   const k = state.sort;
   rs.sort((a,b) => k === "rank_overall" ? a.rank_overall - b.rank_overall : b[k] - a[k]);
