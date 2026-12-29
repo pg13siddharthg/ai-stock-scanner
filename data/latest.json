@@ -1,5 +1,5 @@
 {
-"date": "2026-12-28",
+"date": "2026-12-29",
 "latest_bar": "2026-12-28",
 "mood": "neutral",
 "qqq_close": 678.6699829101562,
@@ -102,7 +102,7 @@
 },
 "AVGO": {
 "close": 404.12,
-"stop": 378.52,
+"stop": 378.51,
 "sma20": 355.01,
 "signal": "\ud83d\udfe1 Watch",
 "top_pick": false,
@@ -326,7 +326,7 @@
 },
 "DDOG": {
 "close": 194.53,
-"stop": 178.34,
+"stop": 178.33,
 "sma20": 187.49,
 "signal": "\ud83d\udfe1 Watch",
 "top_pick": false,
@@ -334,7 +334,7 @@
 },
 "LITE": {
 "close": 633.54,
-"stop": 564.54,
+"stop": 564.51,
 "sma20": 607.07,
 "signal": "\ud83d\udfe1 Watch",
 "top_pick": false,
@@ -446,15 +446,15 @@
 },
 "MU": {
 "close": 746.26,
-"stop": 663.83,
-"sma20": 749.04,
+"stop": 663.86,
+"sma20": 748.9,
 "signal": "\u26aa No action",
 "top_pick": false,
 "currency": "USD"
 },
 "TER": {
 "close": 228.06,
-"stop": 203.22,
+"stop": 203.2,
 "sma20": 232.26,
 "signal": "\ud83d\udfe1 Wait for dip",
 "top_pick": false,
