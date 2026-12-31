@@ -714,3 +714,68 @@ date,ticker,close,fund_score,tech_score,composite,signal,top_pick
 2026-12-30,GOOGL,290.16,-1.0,-1.5,-3.1,🟠 Avoid,False
 2026-12-30,NOW,79.62,0.0,-3.1,-3.7,🟠 Avoid,False
 2026-12-30,SKHY,121.48,-0.5,-2.8,-4.0,🟠 Avoid,False
+2026-12-31,CRWV,56.46,2.5,3.4,7.4,🟡 Watch,False
+2026-12-31,PLTR,208.53,2.0,3.8,7.2,🟢 Buy setup,True
+2026-12-31,NET,397.54,1.5,4.2,7.0,🟢 Buy setup,True
+2026-12-31,CBRS,118.96,2.5,3.0,6.9,🟢 Buy setup,True
+2026-12-31,ANET,232.72,1.5,3.8,6.6,🟡 Watch,False
+2026-12-31,CRWD,263.13,1.0,4.4,6.6,🟡 Watch,False
+2026-12-31,PANW,507.71,1.5,3.8,6.6,🟢 Buy setup,False
+2026-12-31,ZS,293.71,1.0,4.4,6.6,🟡 Watch,False
+2026-12-31,CCC.L,5210.0,0.5,4.4,5.9,🟡 Tight-stop trade,False
+2026-12-31,SNOW,303.62,1.0,3.7,5.8,🟡 Watch,False
+2026-12-31,DPLM.L,7510.0,0.5,4.2,5.7,🟡 Tight-stop trade,False
+2026-12-31,SPCX,154.5,1.5,3.0,5.6,🟢 Buy setup,False
+2026-12-31,GEV,809.29,2.0,2.4,5.5,🟡 Watch,False
+2026-12-31,WDC,350.88,2.5,1.8,5.5,🟡 Watch,False
+2026-12-31,VLX.L,552.0,1.0,3.4,5.4,🟡 Watch,False
+2026-12-31,KNOS.L,1218.0,0.0,4.4,5.3,🟡 Tight-stop trade,False
+2026-12-31,REL.L,3361.0,0.0,4.4,5.3,🟡 Tight-stop trade,False
+2026-12-31,SCT.L,2076.0,0.5,3.7,5.1,🟡 Tight-stop trade,False
+2026-12-31,AMD,476.95,2.5,1.4,5.0,🟡 Watch,False
+2026-12-31,AVGO,397.98,1.0,3.0,4.9,🟡 Watch,False
+2026-12-31,CEG,278.82,1.0,3.0,4.9,🟡 Watch,False
+2026-12-31,VST,146.81,1.0,3.0,4.9,🟡 Watch,False
+2026-12-31,LSEG.L,11050.0,0.0,4.0,4.8,🟡 Tight-stop trade,False
+2026-12-31,STX,602.76,2.0,1.8,4.8,🟡 Watch,False
+2026-12-31,DELL,357.18,3.0,0.6,4.7,🟡 Watch,False
+2026-12-31,RPI.L,604.0,0.5,3.2,4.5,🟡 Tight-stop trade,False
+2026-12-31,AMZN,273.99,-0.5,4.2,4.4,🟡 Tight-stop trade,False
+2026-12-31,IQE.L,31.75,1.0,2.4,4.2,🟡 Watch,False
+2026-12-31,EXPN.L,3251.0,0.0,3.4,4.1,🟡 Tight-stop trade,False
+2026-12-31,OXIG.L,2734.0,0.0,3.4,4.1,🟡 Tight-stop trade,False
+2026-12-31,RR.L,1502.2,0.0,3.4,4.1,🟡 Tight-stop trade,False
+2026-12-31,ISRG,432.49,1.5,1.5,3.8,🟡 Watch,False
+2026-12-31,ARM,179.79,2.5,0.1,3.5,🟡 Watch,False
+2026-12-31,SMCI,26.34,2.0,0.6,3.4,🟡 Watch,False
+2026-12-31,META,722.07,-1.0,3.8,3.2,🟠 Avoid,False
+2026-12-31,ASML,1375.28,2.0,0.4,3.1,🟡 Watch,False
+2026-12-31,DDOG,195.04,1.5,0.6,2.7,🟡 Watch,False
+2026-12-31,LITE,626.93,1.5,0.6,2.7,🟡 Watch,False
+2026-12-31,COHR,248.2,2.5,-0.6,2.6,🟡 Watch,False
+2026-12-31,SGE.L,1173.0,0.0,1.9,2.3,⚪ No action,False
+2026-12-31,TSLA,384.24,0.5,1.0,1.9,⚪ No action,False
+2026-12-31,MRVL,159.62,2.0,-0.8,1.7,🟡 Watch,False
+2026-12-31,ORCL,115.26,1.0,0.0,1.3,🟡 Watch,False
+2026-12-31,NG.L,1265.5,0.0,0.8,1.0,⚪ No action,False
+2026-12-31,VRT,183.45,2.5,-2.4,0.5,🟡 Wait for dip,False
+2026-12-31,ETN,333.16,2.0,-1.9,0.4,🟡 Watch,False
+2026-12-31,ALAB,197.75,2.0,-2.4,-0.2,🟡 Wait for dip,False
+2026-12-31,AMAT,298.04,2.0,-2.4,-0.2,🟡 Wait for dip,False
+2026-12-31,KLAC,139.43,2.0,-2.4,-0.2,🟡 Wait for dip,False
+2026-12-31,MDB,279.66,2.0,-2.4,-0.2,🟡 Wait for dip,False
+2026-12-31,MSFT,461.84,1.0,-1.3,-0.2,🟡 Watch,False
+2026-12-31,NVDA,140.11,2.0,-2.4,-0.2,🟡 Wait for dip,False
+2026-12-31,SNDK,86.52,1.5,-2.4,-0.9,🟡 Wait for dip,False
+2026-12-31,CRM,156.29,1.0,-2.3,-1.4,🟡 Wait for dip,False
+2026-12-31,MU,712.35,0.5,-2.0,-1.7,🟠 Avoid,False
+2026-12-31,SYM,32.71,2.0,-3.7,-1.8,🟡 Wait for dip,False
+2026-12-31,TER,220.31,2.0,-3.7,-1.8,🟡 Wait for dip,False
+2026-12-31,CRDO,89.53,2.0,-3.9,-2.0,🟡 Wait for dip,False
+2026-12-31,LRCX,181.22,1.5,-3.3,-2.0,🟡 Wait for dip,False
+2026-12-31,OCDO.L,303.4,0.0,-2.0,-2.4,🟠 Avoid,False
+2026-12-31,TSM,342.59,1.5,-3.7,-2.4,🟡 Wait for dip,False
+2026-12-31,NBIS,91.11,1.0,-3.7,-3.1,🟡 Wait for dip,False
+2026-12-31,NOW,80.25,0.0,-3.1,-3.7,🟠 Avoid,False
+2026-12-31,SKHY,117.32,0.0,-3.4,-4.1,🟠 Avoid,False
+2026-12-31,GOOGL,285.55,-1.0,-3.5,-5.5,🔴 Exit / avoid,False
